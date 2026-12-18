@@ -17,5 +17,6 @@ joblib>=1.3.0
 jupyter>=1.0.0
 ipykernel>=6.29.0
 
-# Dashboard / UI (planned for downstream presentation)
+# Dashboard / UI & interactive visualization
 streamlit>=1.32.0
+plotly>=5.20.0

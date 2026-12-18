@@ -46,7 +46,7 @@ Chỉ tổng hợp các đơn hàng thỏa mãn đồng thời `order_status == 
 | Seasonal Naive Forecast | 75.37M | 96.34M | 130.75M | 34.43% | 29.91% |
 | Naive Forecast | 81.22M | 100.56M | 129.05M | 35.41% | 33.56% |
 
-*(Chi tiết phân tích lỗi, giải thích mô hình, giới hạn kiểm định thống kê và kết luận xem tại [reports/model_analysis/final_research_conclusion.md](reports/model_analysis/final_research_conclusion.md).)*
+*(Chi tiết phân tích lỗi, giải thích mô hình, giới hạn kiểm định thống kê xem tại [reports/model_analysis/final_research_conclusion.md](reports/model_analysis/final_research_conclusion.md), và báo cáo tổng kết toàn dự án tại [reports/final_project_report.md](reports/final_project_report.md).)*
 
 ---
 
@@ -63,17 +63,19 @@ olist-revenue-forecasting/
 │   ├── 05_feature_engineering.ipynb
 │   ├── 06_model_training_evaluation.ipynb
 │   └── 07_error_analysis_model_interpretation.ipynb
+├── app/                                # Ứng dụng Streamlit (main.py, config.py, pages/, services/, components/, utils/)
+├── models/production/                  # Packaged .joblib production artifacts & manifest (gitignored)
 ├── src/
 │   ├── data/                           # generate_synthetic_data.py, validate_synthetic_data.py
 │   ├── features/                       # build_features.py
-│   ├── models/                         # train_models.py
+│   ├── models/                         # train_models.py, package_production_models.py
 │   ├── evaluation/                     # metrics.py, error_analysis.py
 │   └── forecasting/                    # recursive.py
 ├── results/
 │   ├── model_evaluation/               # Predictions, metrics, grid search & model configs (V2)
 │   └── model_analysis/                 # 11 bảng phân tích lỗi, permutation importance & thống kê (V2)
-├── reports/                            # Báo cáo nghiên cứu, biểu đồ trực quan & final_independent_audit.md
-├── tests/                              # 5 test modules (37 unit & leakage tests)
+├── reports/                            # Báo cáo nghiên cứu, final_project_report.md, deployment_guide.md & biểu đồ
+├── tests/                              # 6 test modules (44 unit, leakage & Streamlit smoke tests)
 ├── config.json                         # Cấu hình NovaCommerce V2 (active)
 ├── requirements.txt
 └── README.md
@@ -81,10 +83,21 @@ olist-revenue-forecasting/
 
 ---
 
-## 5. Hướng dẫn Chạy kiểm tra & Tái lập (Windows PowerShell)
+## 5. Hướng dẫn Chạy kiểm tra & Ứng dụng Streamlit (Windows PowerShell)
 
+### 5.1. Tái lập dữ liệu & Chạy toàn bộ kiểm thử
 ```powershell
 cd olist-revenue-forecasting
 .\.venv\Scripts\python.exe -m src.data.generate_synthetic_data --config config.json
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
+
+### 5.2. Đóng gói mô hình & Khởi chạy Ứng dụng Dự báo (Task 09)
+```powershell
+cd olist-revenue-forecasting
+.\.venv\Scripts\python.exe -m src.models.package_production_models
+.\.venv\Scripts\python.exe -m streamlit run app/main.py
+```
+
+- Mở trình duyệt tại `http://localhost:8501` (gồm 5 trang: `Overview Dashboard`, `Revenue Forecast`, `Model Evaluation`, `Error Analysis`, `About & Methodology`).
+- Chi tiết cài đặt, vận hành và giới hạn xem tại [reports/deployment_guide.md](reports/deployment_guide.md).
