@@ -121,7 +121,7 @@ Chuỗi doanh thu có **xu hướng tăng trưởng dài hạn rất rõ rệt**
 
 ## 5. Phân tích tự tương quan — Chuỗi gốc vs Chuỗi sai phân bậc nhất (Phần E)
 
-Để tách bạch tự tương quan do **xu hướng và quán tính mức nền** khỏi **tín hiệu chu kỳ tuần**, ta tính ACF (tối đa 60 lag), PACF (tối đa 30 lag) kèm khoảng tin cậy 95% (ngưỡng tham khảo nhiễu trắng sai phân $\pm 1.96/\sqrt{593} = \pm 0.0805$ và dải Bartlett 95%) và kiểm định Ljung-Box trên cả chuỗi gốc và chuỗi sai phân bậc nhất `revenue_diff = revenue.diff().dropna()`:
+Để tách bạch tự tương quan do **xu hướng và quán tính mức nền** khỏi **tín hiệu chu kỳ tuần**, ta tính ACF (tối đa 60 lag), PACF (tối đa 30 lag) kèm khoảng tin cậy 95% thống nhất giữa bảng số liệu và biểu đồ `plot_acf`/`plot_pacf` (`alpha = 0.05`: `plot_acf` dùng dải Bartlett 95% giãn theo lag từ `±0.0805` đến `±0.1139`; `plot_pacf` dùng chuẩn tắc $\pm z_{0.975}/\sqrt{593} = \pm 0.080486$, tương đương về mặt thống kê với ngưỡng xấp xỉ $\pm 1.96/\sqrt{593} = \pm 0.080488$ và cho cùng kết quả kiểm tra vượt ngưỡng ở mọi lag 1–30) và kiểm định Ljung-Box trên cả chuỗi gốc và chuỗi sai phân bậc nhất `revenue_diff = revenue.diff().dropna()`:
 
 | Độ trễ (`lag`) | `ACF_gốc` | `ACF_sai_phân` (`vượt CI 95%`) | `PACF_gốc` | `PACF_sai_phân` (`vượt CI 95%`) | Ghi chú đối chiếu |
 | :---: | ---: | :---: | ---: | :---: | :--- |
