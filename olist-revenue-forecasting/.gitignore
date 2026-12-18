@@ -1,0 +1,30 @@
+# Python virtual environment
+.venv/
+
+# Byte-compiled / caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyc
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Environment variables
+.env
+.env.*
+
+# Data artifacts (raw and generated)
+data/raw/*
+data/processed/*
+data/features/*
+
+# Trained model binaries
+models/*
+
+# Temporary reports
+reports/temp/*
+
+# OS files
+.DS_Store
+Thumbs.db

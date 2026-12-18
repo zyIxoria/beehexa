@@ -1,0 +1,29 @@
+{
+  "project_name": "Olist Revenue Forecasting",
+  "dataset_name": "Brazilian E-Commerce Public Dataset by Olist",
+  "dataset_source": "https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce",
+  "frequency": "D",
+  "forecast_horizon": 14,
+  "target_column": "daily_delivered_revenue",
+  "date_column": "order_purchase_timestamp",
+  "status_column": "order_status",
+  "valid_order_status": [
+    "delivered"
+  ],
+  "price_column": "price",
+  "currency": "BRL",
+  "analysis_start_date": "2017-01-05",
+  "analysis_end_date": "2018-08-21",
+  "evaluation_metrics": [
+    "MAE",
+    "RMSE",
+    "sMAPE"
+  ],
+  "candidate_models": [
+    "Naive Forecast",
+    "Seasonal Naive Forecast",
+    "Ridge Regression",
+    "Random Forest Regressor",
+    "XGBoost Regressor"
+  ]
+}
