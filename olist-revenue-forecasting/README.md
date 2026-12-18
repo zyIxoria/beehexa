@@ -1,172 +1,157 @@
-# Olist Revenue Forecasting Using Machine Learning
+# E-Commerce Revenue Forecasting Using Machine Learning (Synthetic Dataset)
 
-## 1. Project Description
+## 1. Giới thiệu nghiên cứu
 
-This project implements a reproducible daily e-commerce revenue forecasting research pipeline on the **Olist Brazilian E-Commerce Public Dataset** using classical time-series baselines and supervised machine learning models.
+Dự án triển khai quy trình nghiên cứu khoa học dữ liệu và học máy cho đề tài:
 
-- **Research Topic:** *"Nghiên cứu và ứng dụng các mô hình học máy trong dự báo doanh thu thương mại điện tử."*
-- **Problem Type:** Time Series Forecasting, Supervised Learning, Regression (tabular data)
-- **Forecast Frequency:** Daily (`D`)
-- **Forecast Horizon:** 14 consecutive days
-- **Currency:** Brazilian Real (`BRL`)
-- **Main Analysis Period:** `2017-01-05` to `2018-08-21` (`594` continuous days; `2017-01-05` to `2018-08-29` retained only for sensitivity analysis)
+> **"Nghiên cứu và ứng dụng các mô hình học máy trong dự báo doanh thu thương mại điện tử."**
 
-> **Data & Affiliation Notice:** The Olist Brazilian E-Commerce dataset is **public research data** from Kaggle and is **not** Beehexa internal company data. This project is an independent research study separate from Beehexa internal operations.
+- **Bài toán:** Dự báo chuỗi thời gian theo ngày (Daily Time Series Forecasting), chuyển hóa thành bài toán học có giám sát (Supervised Regression) trên dữ liệu giao dịch dạng bảng.
+- **Mục tiêu dự báo:** Dự báo doanh thu hàng hóa giao thành công và đã thanh toán (`daily_delivered_revenue`) cho **14 ngày liên tiếp** (`forecast_horizon = 14`, tần suất `D`).
+- **Đơn vị tiền tệ:** Việt Nam Đồng (`VND`, lưu trữ ở kiểu số nguyên `int64`).
+- **Khoảng thời gian mô phỏng:** `2023-01-01` đến `2024-12-31` (`731` ngày liên tục).
 
 ---
 
-## 2. Research Objective
+## 2. Bối cảnh doanh nghiệp mô phỏng & Minh bạch dữ liệu
 
-The objective of this research is to formulate, profile, clean, diagnose, engineer features for, and rigorously evaluate 14-day daily e-commerce merchandise revenue forecasts under chronological validation. Specifically, the study will compare:
+- **Doanh nghiệp giả định:** **NovaCommerce** — doanh nghiệp bán lẻ thương mại điện tử đa ngành hàng quy mô vừa hoạt động trên thị trường Việt Nam giả định.
+- **Tuyên bố minh bạch:** Toàn bộ dữ liệu trong dự án là **dữ liệu mô phỏng (Synthetic Dataset)** được thiết kế với sự hỗ trợ của AI và phát sinh hoàn toàn bằng mã Python (`numpy.random.default_rng(42)`) phục vụ nghiên cứu học thuật. Đây **không** phải dữ liệu giao dịch thực tế hay dữ liệu nội bộ của công ty Beehexa.
+- **Cơ chế phát sinh dữ liệu (`src/data/generate_synthetic_data.py`):** Dữ liệu giao dịch được mô phỏng từ cấp đơn hàng và từng dòng sản phẩm qua 7 thành phần tương tác:
+  1. Xu hướng tăng trưởng dài hạn dạng logistic bão hòa (`1.00x` → `1.52x`).
+  2. Chu kỳ ngày trong tuần (cao điểm Thứ Hai–Thứ Sáu, giảm nhẹ cuối tuần).
+  3. Biến động mùa vụ theo tháng và hiệu ứng đầu/giữa tháng.
+  4. Chiến dịch khuyến mãi định kỳ (ngày đôi, Flash Sale, `11-11`, Black Friday giả lập, `12-12`) và hiệu ứng hụt cầu sau khuyến mãi.
+  5. Nhiễu thị trường tự tương quan `AR(1)` kết hợp phân phối Negative Binomial (Gamma-Poisson).
+  6. Đột biến đơn hàng giá trị cao / mua sỉ ngẫu nhiên (`~1.5%` số ngày).
+  7. Hành vi hủy đơn và tính nhất quán trạng thái thanh toán (`delivered` ↔ `paid`, `canceled` ↔ `refunded`/`failed`, `shipped`/`processing` ↔ `paid`/`pending`).
 
-1. **Naive Forecast** (baseline)
-2. **Seasonal Naive Forecast** (weekly cycle baseline)
-3. **Ridge Regression** (regularized linear model)
-4. **Random Forest Regressor** (bagging tree ensemble)
-5. **XGBoost Regressor** (gradient boosting tree ensemble)
-
-Planned evaluation metrics: **MAE**, **RMSE**, and **sMAPE**.
-
----
-
-## 3. Dataset Source and License
-
-- **Dataset:** Brazilian E-Commerce Public Dataset by Olist
-- **Official Source:** [Kaggle — Olist Brazilian E-Commerce](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
-- **License:** **CC BY-NC-SA 4.0** (Attribution-NonCommercial-ShareAlike 4.0 International). Usage must comply with attribution, non-commercial, and share-alike terms.
-- **Repository Policy:** Raw and processed CSV datasets are excluded via `.gitignore` and must not be committed to the public repository.
-
-Raw CSV files downloaded into `data/raw/` (Task 02):
-- `olist_orders_dataset.csv` (`99,441` rows × `8` columns)
-- `olist_order_items_dataset.csv` (`112,650` rows × `7` columns)
-- `olist_products_dataset.csv` (`32,951` rows × `9` columns)
-- `product_category_name_translation.csv` (`71` rows × `2` columns)
+*(Chi tiết thiết kế xem tại [reports/synthetic_data_specification.md](reports/synthetic_data_specification.md).)*
 
 ---
 
-## 4. Target Variable Definition
+## 3. Cấu trúc dữ liệu & Định nghĩa Target
 
-- **Target Column:** `daily_delivered_revenue`
-- **Date Reference:** `order_purchase_timestamp` (calendar date $d$)
-- **Order Filter:** `order_status == "delivered"`
-- **Value Field:** `order_items.price` (in `BRL`)
+### Các bảng dữ liệu chính
+- `data/synthetic/raw/synthetic_products.csv`: `120` SKU thuộc `6` ngành hàng (`electronics`, `fashion`, `home_living`, `beauty`, `sports`, `books_stationery`), đơn giá niêm yết `unit_price` (`int64`, bội số `1,000` VND).
+- `data/synthetic/raw/synthetic_orders.csv`: `153,702` đơn hàng (`order_id`, `order_date`, `order_status`, `payment_status`, `is_promo_period`). *(Lưu ý: `is_promo_period` chỉ dùng cho profiling/EDA nếu không thuộc tập feature chuẩn.)*
+- `data/synthetic/raw/synthetic_order_items.csv`: `237,262` dòng sản phẩm (`order_id`, `order_item_seq`, `product_id`, `category`, `quantity`, `unit_price`, `discount_amount`).
+- `data/synthetic/processed/daily_delivered_revenue.csv`: chuỗi thời gian `731` ngày liên tục (`date`, `daily_delivered_revenue`, `daily_order_count`, `daily_item_count`).
+- `data/synthetic/features/supervised_features.csv`: tập đặc trưng học có giám sát (sẽ được xây dựng ở Task 05).
 
-$$\text{daily\_delivered\_revenue}[d] = \sum_{i \in \text{DeliveredOrders}(d)} \text{price}_i$$
+### Định nghĩa biến mục tiêu (`daily_delivered_revenue`)
 
-where $\text{DeliveredOrders}(d)$ denotes all order-item records belonging to orders with `order_status == "delivered"` purchased on calendar date $d$.
+$$\text{daily\_delivered\_revenue}[d] = \sum_{i \in \text{ValidItems}(d)} \big(\text{quantity}_i \times \text{unit\_price}_i - \text{discount\_amount}_i\big)$$
 
-**Important Scope Notes & Limitations:**
-- Only `order_items.price` is summed. **`freight_value` is excluded**, and **`payment_value` is not used** as a substitute.
-- The target represents the **merchandise sales value of ultimately delivered orders, attributed retrospectively to the purchase date**.
-- It is **not** accounting-recognized revenue, and final `delivered` status is determined retrospectively rather than being fully observable at purchase time / forecast origin.
+trong đó $\text{ValidItems}(d)$ là tập các dòng sản phẩm thuộc những đơn hàng đặt vào ngày `order_date` $= d$ thỏa mãn **đồng thời**:
+- `order_status == "delivered"`
+- `payment_status == "paid"`
 
----
-
-## 5. Technology Stack
-
-- **Language:** Python 3.13
-- **Data & Computation:** `pandas`, `numpy`, `scipy`
-- **Statistical Diagnostics:** `statsmodels` (`>=0.14.0`)
-- **Visualization:** `matplotlib`, `seaborn`
-- **Machine Learning & Forecasting:** `scikit-learn`, `xgboost`, `joblib`
-- **Notebooks:** `jupyter`, `ipykernel`
-- **Optional UI (planned):** `streamlit`
+**Giới hạn diễn giải:**
+- Không cộng phí vận chuyển hay các khoản ngoài giá trị hàng hóa.
+- Đây là **chỉ tiêu hàng hóa mô phỏng được xác định hồi cứu theo ngày đặt đơn**, **không** phải doanh thu kế toán ghi nhận theo chuẩn mực tài chính và trạng thái giao hàng/thanh toán hoàn tất không nhất thiết quan sát được ngay tại thời điểm đặt hàng.
 
 ---
 
-## 6. Project Structure
+## 4. Pipeline nghiên cứu, Mô hình & Đánh giá
+
+- **Chống rò rỉ dữ liệu & Dự báo đa bước:** Sử dụng chiến lược **Recursive One-step-ahead Forecasting** (`14` ngày); mọi lag features và rolling features đều dùng dữ liệu từ ngày $d-1$ trở về trước (`shift(1)`), tuyệt đối không dùng giá trị mục tiêu tương lai hoặc cờ khuyến mãi chưa biết tại forecast origin.
+- **Chiến lược chia dữ liệu theo thời gian (sau 28 ngày warm-up `2023-01-01` → `2023-01-28`):**
+  - **Training:** `2023-01-29` → `2024-08-13` (`563` ngày)
+  - **Validation:** `2024-08-14` → `2024-10-22` (`70` ngày, `5` expanding folds × `14` ngày)
+  - **Final Test Holdout:** `2024-10-23` → `2024-12-31` (`70` ngày, giữ độc lập cho Task 07)
+- **Các mô hình dự kiến so sánh:**
+  1. `Naive Forecast` (baseline)
+  2. `Seasonal Naive Forecast` (chu kỳ 7 ngày baseline)
+  3. `Ridge Regression`
+  4. `Random Forest Regressor`
+  5. `XGBoost Regressor`
+- **Chỉ số đánh giá (Metrics):** `MAE` (VND), `RMSE` (VND), và `sMAPE` (%).
+
+---
+
+## 5. Cấu trúc thư mục dự án
 
 ```text
 olist-revenue-forecasting/
 ├── data/
-│   ├── raw/                                  # Unmodified Olist CSV files (ignored by git)
-│   ├── processed/
-│   │   └── daily_delivered_revenue.csv       # Clean 594-day target series (ignored by git)
-│   └── features/
-│       └── supervised_features.csv           # 566-row x 32-col supervised dataset (ignored by git)
+│   └── synthetic/
+│       ├── raw/                        # synthetic_products.csv, synthetic_orders.csv, synthetic_order_items.csv (ignored)
+│       ├── processed/                  # daily_delivered_revenue.csv (ignored)
+│       └── features/                   # supervised_features.csv (sẽ tạo ở Task 05, ignored)
 ├── notebooks/
-│   ├── 01_problem_definition.ipynb           # Task 01: Scope, target definition, config validation
-│   ├── 02_data_understanding.ipynb           # Task 02: Schema, missingness, duplicates, key integrity
-│   ├── 03_data_cleaning_revenue.ipynb        # Task 03: Time range selection & daily revenue construction
-│   ├── 04_eda_time_series_diagnostics.ipynb  # Task 04: Trend, seasonality, HAC/Holm, ACF/PACF, ADF, sensitivity
-│   ├── 05_feature_engineering.ipynb          # Task 05: Lag, shifted rolling, calendar & time_idx features
-│   └── 06_model_training_validation.ipynb    # Task 06: Temporal split, 5-fold recursive validation & tuning
+│   └── 01_problem_definition.ipynb     # Task 01: Xác định bài toán & kiểm tra cấu hình
 ├── src/
-│   ├── data/                                 # Reserved for reusable data modules
+│   ├── data/
+│   │   └── generate_synthetic_data.py  # Bộ phát sinh & kiểm tra toàn vẹn dữ liệu mô phỏng
 │   ├── features/
-│   │   └── build_features.py                 # Reusable leakage-free feature engineering functions
+│   │   └── build_features.py           # Tạo lag, shifted rolling, calendar & time_idx
 │   ├── models/
-│   │   └── train_models.py                   # Model grids, estimators, and expanding-window validation
+│   │   └── train_models.py             # Expanding folds, estimator & grid evaluation
 │   ├── evaluation/
-│   │   └── metrics.py                        # MAE, RMSE, and safe sMAPE implementations
+│   │   └── metrics.py                  # MAE, RMSE, sMAPE
 │   └── forecasting/
-│       └── recursive.py                      # Recursive 14-day inference feature builder & forecaster
-├── models/                                   # Saved Validation-selected models (ridge, random_forest, xgboost)
+│       └── recursive.py                # Dự báo cuốn chiếu 14 ngày không leakage
+├── models/                             # Thư mục lưu mô hình đã huấn luyện (ignored)
 ├── reports/
-│   ├── data_profile.md                       # Task 02 data profiling report
-│   ├── data_cleaning_report.md               # Task 03 cleaning & target construction report
-│   ├── eda_time_series_report.md             # Task 04 EDA & diagnostics report
-│   ├── feature_engineering_report.md         # Task 05 feature engineering & leakage verification report
-│   ├── model_training_report.md              # Task 06 model training & temporal validation report
-│   ├── profiling/                            # Task 02–03 summary CSV tables
-│   ├── eda/                                  # Task 04 PNG figures & diagnostic CSV tables
-│   └── validation/                           # Task 06 validation metrics, predictions & PNG charts
-├── config.json                               # Fixed research configuration & analysis date bounds
-├── requirements.txt                          # Python dependencies
-├── README.md                                 # Project documentation
-└── .gitignore                                # Git ignore rules
+│   ├── synthetic_data_specification.md
+│   ├── synthetic_migration_plan.md
+│   ├── project_current_state_audit.md
+│   └── phase_1_migration_report.md
+├── tests/
+│   └── test_synthetic_data.py          # Unit tests dữ liệu, folds, features & recursive forecasting
+├── config.json                         # Cấu hình nghiên cứu Synthetic (active)
+├── requirements.txt
+├── README.md
+└── .gitignore
 ```
 
 ---
 
-## 7. Environment Setup (Windows PowerShell)
+## 6. Hướng dẫn cài đặt và chạy kiểm tra (Windows PowerShell)
 
-1. Navigate to the project root:
+1. Di chuyển vào thư mục dự án và kích hoạt môi trường ảo:
 
    ```powershell
    cd olist-revenue-forecasting
-   ```
-
-2. Create and activate the virtual environment:
-
-   ```powershell
    python -m venv .venv
    .\.venv\Scripts\Activate.ps1
    ```
 
-3. Upgrade `pip` and install dependencies inside `.venv`:
+2. Cài đặt thư viện phụ thuộc:
 
    ```powershell
    python -m pip install --upgrade pip
    pip install -r requirements.txt
    ```
 
-4. Register the Jupyter kernel (if not already registered):
+3. Phát sinh dữ liệu mô phỏng (khi cần tái tạo theo `random_seed = 42` trong `config.json`):
 
    ```powershell
-   python -m ipykernel install --user --name olist-forecast --display-name "Python (Olist Forecast)"
+   .\.venv\Scripts\python.exe -m src.data.generate_synthetic_data
+   ```
+
+4. Chạy bộ kiểm thử đơn vị (Unit Tests):
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+   ```
+
+5. Khởi chạy Jupyter Notebook:
+
+   ```powershell
+   jupyter notebook
    ```
 
 ---
 
-## 8. Launching Jupyter Notebook
+## 7. Quy trình và Trạng thái các Task (01–07)
 
-With `.venv` activated inside `olist-revenue-forecasting/`:
-
-```powershell
-jupyter notebook
-```
-
-Select the **Python (Olist Forecast)** kernel when running notebooks under `notebooks/`.
-
----
-
-## 9. Project Status
-
-- **Task 01 — Project Setup & Problem Definition:** Completed
-- **Task 02 — Data Understanding & Data Profiling:** Completed
-- **Task 03 — Data Cleaning & Daily Revenue Dataset Construction:** Completed (`594` days: `2017-01-05` to `2018-08-21`, total `13,105,072.33 BRL`)
-- **Task 04 — EDA & Time Series Diagnostics:** Completed (validated end-to-end)
-- **Task 05 — Feature Engineering & Supervised Dataset Construction:** Completed (`566` rows × `32` cols, `30` leakage-free features: `2017-02-02` to `2018-08-21`)
-- **Task 06 — Model Training & Temporal Validation:** Completed (5-fold Expanding Window recursive 14-day validation; Ridge `alpha=0.1` leads on Validation; Test set held out)
-- **Task 07–09 — Test Evaluation, Model Comparison & Pipeline:** Not started
+- **Phase 1 — Chuyển đổi sang Synthetic-only & Phát sinh dữ liệu:** Completed (`random_seed = 42`, `731` ngày)
+- **Task 01 — Problem Definition (`01_problem_definition.ipynb`):** Completed
+- **Task 02 — Data Understanding & Profiling:** Not started
+- **Task 03 — Data Cleaning & Target Verification:** Not started
+- **Task 04 — EDA & Time Series Diagnostics:** Not started
+- **Task 05 — Feature Engineering & Supervised Dataset Construction:** Not started
+- **Task 06 — Model Training & Temporal Validation:** Not started
+- **Task 07 — Final Test Evaluation & 14-day Forecasting:** Not started

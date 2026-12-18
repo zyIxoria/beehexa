@@ -18,9 +18,13 @@ __pycache__/
 data/raw/*
 data/processed/*
 data/features/*
+data/synthetic/raw/*
+data/synthetic/processed/*
+data/synthetic/features/*
 
 # Trained model binaries
 models/*
+models/synthetic/*
 
 # Temporary reports
 reports/temp/*

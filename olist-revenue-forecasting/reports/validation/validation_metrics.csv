@@ -1,6 +1,0 @@
-﻿model_name,selected_params,MAE_mean,MAE_std,RMSE_mean,RMSE_std,sMAPE_mean,sMAPE_std
-Ridge Regression,"{""alpha"": 0.1}",6648.6,2492.63,7965.0,2780.28,21.4391,8.7461
-XGBoost Regressor,"{""n_estimators"": 100, ""max_depth"": 5, ""learning_rate"": 0.03, ""subsample"": 0.8, ""colsample_bytree"": 0.8, ""random_state"": 42}",8130.63,3479.51,9545.42,3567.55,26.5486,12.2161
-Random Forest Regressor,"{""n_estimators"": 200, ""max_depth"": 5, ""min_samples_leaf"": 4, ""random_state"": 42}",8325.81,4441.28,9751.39,4262.53,26.8334,15.1681
-Seasonal Naive Forecast,{},9582.32,5208.55,10994.94,5396.82,31.9434,17.7918
-Naive Forecast,{},9380.64,5100.65,11096.16,4610.4,28.9626,16.6999

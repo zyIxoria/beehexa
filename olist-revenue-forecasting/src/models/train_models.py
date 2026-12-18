@@ -19,13 +19,33 @@ from src.forecasting.recursive import (
     recursive_forecast_model,
 )
 
-DEFAULT_VALIDATION_FOLDS: list[dict[str, str]] = [
-    {"fold": 1, "origin": "2018-04-03", "val_start": "2018-04-04", "val_end": "2018-04-17"},
-    {"fold": 2, "origin": "2018-04-17", "val_start": "2018-04-18", "val_end": "2018-05-01"},
-    {"fold": 3, "origin": "2018-05-01", "val_start": "2018-05-02", "val_end": "2018-05-15"},
-    {"fold": 4, "origin": "2018-05-15", "val_start": "2018-05-16", "val_end": "2018-05-29"},
-    {"fold": 5, "origin": "2018-05-29", "val_start": "2018-05-30", "val_end": "2018-06-12"},
-]
+
+def build_expanding_folds(
+    first_origin: str | pd.Timestamp,
+    n_folds: int = 5,
+    horizon: int = 14,
+) -> list[dict[str, Any]]:
+    """Build consecutive non-overlapping expanding-window validation/test folds."""
+    if n_folds < 1:
+        raise ValueError("n_folds must be >= 1")
+    if horizon < 1:
+        raise ValueError("horizon must be >= 1")
+
+    base_origin = pd.Timestamp(first_origin).normalize()
+    folds: list[dict[str, Any]] = []
+    for idx in range(n_folds):
+        origin_dt = base_origin + pd.Timedelta(days=idx * horizon)
+        val_start_dt = origin_dt + pd.Timedelta(days=1)
+        val_end_dt = origin_dt + pd.Timedelta(days=horizon)
+        folds.append(
+            {
+                "fold": idx + 1,
+                "origin": origin_dt.strftime("%Y-%m-%d"),
+                "val_start": val_start_dt.strftime("%Y-%m-%d"),
+                "val_end": val_end_dt.strftime("%Y-%m-%d"),
+            }
+        )
+    return folds
 
 
 def get_param_grid(model_family: str) -> list[dict[str, Any]]:

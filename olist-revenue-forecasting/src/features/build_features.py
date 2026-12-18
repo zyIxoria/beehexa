@@ -1,4 +1,4 @@
-"""Reusable, leakage-free time-series feature engineering for Olist daily revenue."""
+"""Reusable, leakage-free time-series feature engineering for daily e-commerce revenue."""
 
 from __future__ import annotations
 
@@ -68,7 +68,7 @@ def add_calendar_features(dates: pd.Series | pd.DatetimeIndex) -> pd.DataFrame:
 def build_supervised_dataset(
     df: pd.DataFrame,
     input_date_col: str = "date",
-    output_date_col: str = "order_purchase_timestamp",
+    output_date_col: str = "order_date",
     target_col: str = "daily_delivered_revenue",
     lags: Sequence[int] = DEFAULT_LAGS,
     windows: Sequence[int] = DEFAULT_WINDOWS,

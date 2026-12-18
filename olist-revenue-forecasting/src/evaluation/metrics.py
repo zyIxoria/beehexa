@@ -1,4 +1,4 @@
-"""Forecasting evaluation metrics for daily revenue prediction (BRL and %)."""
+"""Forecasting evaluation metrics for daily revenue prediction (currency units and %)."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from numpy.typing import ArrayLike
 
 
 def compute_mae(y_true: ArrayLike, y_pred: ArrayLike) -> float:
-    """Mean Absolute Error in target currency units (BRL)."""
+    """Mean Absolute Error in target currency units."""
     yt = np.asarray(y_true, dtype=float)
     yp = np.asarray(y_pred, dtype=float)
     if yt.shape != yp.shape or yt.size == 0:
@@ -16,7 +16,7 @@ def compute_mae(y_true: ArrayLike, y_pred: ArrayLike) -> float:
 
 
 def compute_rmse(y_true: ArrayLike, y_pred: ArrayLike) -> float:
-    """Root Mean Squared Error in target currency units (BRL)."""
+    """Root Mean Squared Error in target currency units."""
     yt = np.asarray(y_true, dtype=float)
     yp = np.asarray(y_pred, dtype=float)
     if yt.shape != yp.shape or yt.size == 0:
