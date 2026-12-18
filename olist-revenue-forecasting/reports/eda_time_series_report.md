@@ -1,199 +1,176 @@
-# Báo cáo Exploratory Data Analysis & Time Series Diagnostics (Task 04)
+# Báo cáo Exploratory Data Analysis & Time Series Diagnostics (Task 04 — Synthetic-Only)
 
-> **Phạm vi:** Báo cáo kết quả phân tích khám phá dữ liệu (EDA) và chẩn đoán đặc trưng chuỗi thời gian trên tập dữ liệu sạch [daily_delivered_revenue.csv](../data/processed/daily_delivered_revenue.csv) thông qua notebook [04_eda_time_series_diagnostics.ipynb](../notebooks/04_eda_time_series_diagnostics.ipynb). Mọi kết quả dưới đây được trích xuất trực tiếp từ dữ liệu thực tế; chưa thực hiện Feature Engineering, chia tập train/test hay huấn luyện mô hình.
->
-> **Định nghĩa biến mục tiêu — Daily Delivered Revenue:** Tổng giá trị `order_items.price` của các đơn hàng có trạng thái `delivered`, được phân bổ hồi cứu về ngày đặt hàng (`order_purchase_timestamp`). Đây là giá trị hàng hóa của các đơn đã giao thành công; **không** phải doanh thu kế toán và **không** phải giá trị có thể quan sát đầy đủ ngay tại thời điểm đặt hàng.
-
----
-
-## 1. Kiểm tra dữ liệu đầu vào (Phần A)
-
-- **Nguồn dữ liệu:** `data/processed/daily_delivered_revenue.csv`
-- **Số dòng / số cột:** **594 ngày** × **3 cột giá trị** (`daily_delivered_revenue`: `float64`, `daily_order_count`: `int64`, `daily_item_count`: `int64`) theo chỉ mục ngày `date`
-- **Phạm vi thời gian:** `2017-01-05` đến `2018-08-21` (khớp `config.json`)
-- **Tần suất:** Hằng ngày (`D`), **0** ngày thiếu, **0** ngày trùng lặp, **0** giá trị thiếu và **0** giá trị âm ở biến mục tiêu
-- **Thống kê mô tả `daily_delivered_revenue` (`BRL`):**
-  - Tổng doanh thu: **13,105,072.33 BRL**
-  - Trung bình (`mean`): **22,062.41 BRL** | Độ lệch chuẩn (`std`): **12,176.84 BRL**
-  - Nhỏ nhất (`min`): **396.90 BRL** | Trung vị (`median`): **20,493.47 BRL** | Lớn nhất (`max`): **149,916.58 BRL**
-  - Phân vị: `p05 = 6,054.05`, `Q1 (25%) = 13,146.48`, `Q3 (75%) = 28,842.69`, `p95 = 41,112.25`, `p99 = 49,895.91` BRL
+> **Đề tài:** *Nghiên cứu và ứng dụng các mô hình học máy trong dự báo doanh thu thương mại điện tử.*  
+> **Dữ liệu đầu vào:** `data/synthetic/processed/daily_delivered_revenue.csv` (mô phỏng **NovaCommerce**, `Synthetic`, `random_seed = 42`, `2023-01-01` → `2024-12-31`, đơn vị `VND`).  
+> **Notebook thực thi:** [notebooks/04_eda_time_series_diagnostics.ipynb](file:///D:/Filehoc/beehexa/olist-revenue-forecasting/notebooks/04_eda_time_series_diagnostics.ipynb)
 
 ---
 
-## 2. Phân tích xu hướng doanh thu (Phần B)
+## 1. Giới thiệu
 
-### Kết quả quan sát thực tế
-- **Xu hướng tuyến tính OLS theo ngày:** Độ dốc **`+48.43 BRL/ngày`**, hệ số tương quan Pearson $r = 0.6826$ ($R^2 = 0.4660$, $p = 1.095 \times 10^{-82}$).
-- **Tương quan thứ bậc Spearman theo thời gian:** $\rho = 0.7854$ ($p = 1.985 \times 10^{-125}$).
-- **Mối liên hệ với số lượng đơn hàng:** Tương quan Pearson giữa `daily_delivered_revenue` và `daily_order_count` đạt **$r = 0.9664$** ($p \approx 0$), cho thấy biến động doanh thu gắn chặt với biến động số lượng đơn hàng.
-- **Diễn biến theo tháng** (chi tiết trong [monthly_trend_summary.csv](eda/monthly_trend_summary.csv)):
-  - **Giai đoạn mở rộng (2017-01 đến 2017-11):** Doanh thu trung bình ngày tăng liên tục từ `4,140.68 BRL` (`2017-01`, 27 ngày quan sát) lên `20,911.21 BRL` (`2017-10`) và đạt đỉnh tháng tại `2017-11` với `32,925.51 BRL/ngày` (tổng tháng `987,765.37 BRL`, `7,289` đơn `delivered`).
-  - **Giai đoạn đi ngang ở mức cao (2018-01 đến 2018-08):** Doanh thu trung bình ngày dao động quanh vùng `27,998.50`–`36,315.33 BRL/ngày` (`2018-01`: `29,827.26`, `2018-04`: `32,451.14`, `2018-07`: `27,998.50`, `2018-08` trong 21 ngày đầu đạt `36,315.33 BRL/ngày`). Lưu ý các tháng biên không đủ tháng (`2017-01`: 27 ngày, `2018-08`: 21 ngày) khiến tốc độ `MoM` theo tổng tháng bị thấp giả tạo nếu không xét kèm trung bình ngày.
-
-![Xu hướng chuỗi doanh thu và đường trung bình trượt 7 ngày, 30 ngày](eda/01_trend_daily_rolling.png)
-
-![Doanh thu và số lượng đơn hàng theo tháng](eda/02_monthly_revenue_orders.png)
-
-### Nhận định
-Chuỗi doanh thu có **xu hướng tăng trưởng dài hạn rất rõ rệt** trong năm 2017 và chuyển sang **vùng nền cao ổn định hơn** trong nửa đầu đến tháng 08/2018; động lực chính đến từ tăng trưởng số đơn hàng chứ không phải tăng đột biến đơn giá sản phẩm.
+Task 04 thực hiện phân tích khám phá (EDA) và chẩn đoán đặc trưng chuỗi thời gian nhằm trả lời câu hỏi nghiên cứu: **Chuỗi `daily_delivered_revenue` có những đặc tính thống kê và thời gian nào, và các đặc tính đó đặt ra yêu cầu gì cho bài toán dự báo `14` ngày tiếp theo?** Toàn bộ số liệu dưới đây được tính toán trực tiếp từ dữ liệu thực tế; không loại bỏ ngoại lai, không tạo supervised features và không huấn luyện mô hình trong Task này.
 
 ---
 
-## 3. Phân tích mùa vụ và lịch (Phần C)
+## 2. Dataset Overview
 
-### 3.1. Theo ngày trong tuần
-
-**Thống kê mô tả theo thứ trong tuần:**
-
-| Ngày trong tuần | Số quan sát | Mean (BRL) | Median (BRL) | Std (BRL) |
-| :--- | ---: | ---: | ---: | ---: |
-| Thứ 2 (`Mon`) | 85 | 25,411.27 | 23,257.84 | 12,823.37 |
-| Thứ 3 (`Tue`) | 85 | 24,823.47 | 24,912.05 | 11,103.46 |
-| Thứ 4 (`Wed`) | 84 | 24,090.13 | 21,392.72 | 11,640.97 |
-| Thứ 5 (`Thu`) | 85 | 22,771.11 | 21,074.93 | 10,777.55 |
-| Thứ 6 (`Fri`) | 85 | 22,293.75 | 18,916.38 | 16,812.32 |
-| Thứ 7 (`Sat`) | 85 | 17,010.09 | 15,309.88 | 8,851.55 |
-| Chủ Nhật (`Sun`) | 85 | 18,060.91 | 17,175.21 | 9,066.41 |
-
-*(Lưu ý: Độ lệch chuẩn của Thứ 6 tăng cao lên `16,812.32 BRL` chủ yếu do ngày Black Friday `2017-11-24` rơi vào Thứ 6.)*
-
-**Kiểm định thống kê (tách biệt kiểm định tổng thể và so sánh từng ngày):**
-- **Kruskal-Wallis (chỉ tham khảo):** $H = 42.7349$, $p = 1.316 \times 10^{-7}$. Do chuỗi doanh thu theo ngày có tự tương quan, giả định các quan sát độc lập bị vi phạm; kết quả này có thể đánh giá quá cao mức độ ý nghĩa thống kê.
-- **Hai mô hình hồi quy OLS với sai số chuẩn Newey-West / HAC** (nhóm tham chiếu: **Thứ 2**, `maxlags = 7` ứng với 1 chu kỳ tuần, đồng thời kiểm tra độ nhạy ở `maxlags = 5, 14`; chi tiết bảng đối chiếu lưu tại [weekday_hac_comparison.csv](eda/weekday_hac_comparison.csv)):
-  1. *Baseline xu hướng tuyến tính:* `revenue ~ t + weekday_dummies`
-  2. *Robustness xu hướng phân đoạn (mốc `2018-01-01` để kiểm tra độ nhạy chuyển pha giữa 2017 và 2018, không tuyên bố là điểm gãy cấu trúc tối ưu):* `revenue ~ t + post_2018 + post_2018_trend + weekday_dummies` (`t`: `62.76 BRL/ngày`, `p < 0.0001`; `post_2018`: `+2,004.63`, `p = 0.4885`; `post_2018_trend`: `-56.51`, `p = 0.0011`)
-
-**A. Kiểm định Wald đồng thời cho cả 6 biến giả thứ trong tuần** ($H_0$: mọi hệ số ngày trong tuần bằng 0):
-
-| Mô hình OLS + HAC | `maxlags = 5` (rule-of-thumb) | `maxlags = 7` (1 tuần) | `maxlags = 14` (2 tuần) |
-| :--- | :---: | :---: | :---: |
-| 1. Baseline xu hướng tuyến tính | $\chi^2 = 169.6116$ ($p = 5.4371 \times 10^{-34}$) | $\chi^2 = 163.5077$ ($p = 1.0700 \times 10^{-32}$) | $\chi^2 = 134.3769$ ($p = 1.5379 \times 10^{-26}$) |
-| 2. Robustness xu hướng phân đoạn (`2018-01-01`) | $\chi^2 = 173.0284$ ($p = 1.0246 \times 10^{-34}$) | $\chi^2 = 165.9366$ ($p = 3.2703 \times 10^{-33}$) | $\chi^2 = 134.9663$ ($p = 1.1552 \times 10^{-26}$) |
-
-**B. So sánh từng thứ với Thứ 2 (HAC `maxlags = 7`) kèm hiệu chỉnh Holm-Bonferroni cho 6 phép so sánh:**
-
-| Phép so sánh (vs Thứ 2) | Tuyến tính: Hệ số (HAC SE) | Tuyến tính: `p` gốc → `p` Holm | Phân đoạn: Hệ số (HAC SE) | Phân đoạn: `p` gốc → `p` Holm | Kết luận Holm ($\alpha = 5\%$) |
-| :--- | ---: | :---: | ---: | :---: | :---: |
-| Thứ 3 vs Thứ 2 | `-636.19` (`712.14`) | `0.3717` → `0.3717` | `-627.96` (`705.02`) | `0.3731` → `0.3731` | Không có ý nghĩa (`False`) |
-| Thứ 4 vs Thứ 2 | `-1,248.56` (`817.84`) | `0.1268` → `0.2537` | `-1,292.62` (`817.06`) | `0.1136` → `0.2273` | Không có ý nghĩa (`False`) |
-| **Thứ 5 vs Thứ 2** | **`-2,446.61`** (`745.75`) | `0.0010` → **`0.0041`** | **`-2,453.31`** (`739.67`) | `0.0009` → **`0.0036`** | **Có ý nghĩa (`True`)** |
-| Thứ 6 vs Thứ 2 | `-2,972.35` (`1,501.69`) | `0.0478` → **`0.1433`** | `-2,971.48` (`1,486.65`) | `0.0456` → **`0.1369`** | Không có ý nghĩa (`False`) |
-| **Thứ 7 vs Thứ 2** | **`-8,304.41`** (`907.42`) | `0.0000` → **`0.0000`** | **`-8,295.97`** (`900.74`) | `0.0000` → **`0.0000`** | **Có ý nghĩa (`True`)** |
-| **Chủ Nhật vs Thứ 2** | **`-7,301.97`** (`785.00`) | `0.0000` → **`0.0000`** | **`-7,285.96`** (`782.88`) | `0.0000` → **`0.0000`** | **Có ý nghĩa (`True`)** |
-
-- **Diễn giải & Tính ổn định:** Kết quả hoàn toàn nhất quán giữa mô hình xu hướng tuyến tính và mô hình xu hướng phân đoạn (`2018-01-01`), cũng như qua các mức `maxlags = 5, 7, 14`. Kiểm định Wald đồng thời khẳng định tồn tại khác biệt tổng thể theo thứ trong tuần ($p < 10^{-26}$). Khi hiệu chỉnh đa kiểm định Holm-Bonferroni cho 6 phép so sánh riêng với Thứ 2, **Thứ 5, Thứ 7 và Chủ Nhật** giữ vững ý nghĩa thống kê ở mức 5%, trong khi **Thứ 6** (`p` gốc ~ `0.046–0.048`, bị kéo phương sai bởi Black Friday) trở nên không có ý nghĩa (`p_Holm = 0.1369–0.1433`), cùng với Thứ 3 và Thứ 4.
-
-![Phân tích doanh thu theo ngày trong tuần](eda/03_day_of_week_analysis.png)
-
-### 3.2. Theo giai đoạn trong tháng
-- Đầu tháng (ngày 1–10, `n=196`): `mean = 22,614.83`, `median = 21,023.82 BRL`.
-- Giữa tháng (ngày 11–20, `n=200`): `mean = 22,376.55`, `median = 22,170.78 BRL`.
-- Cuối tháng (ngày 21–31, `n=198`): `mean = 21,198.26`, `median = 18,230.31 BRL`.
-- Kiểm định Kruskal-Wallis: **$H = 5.2891$, $p = 0.0710 > 0.05$** — chênh lệch giữa các giai đoạn trong tháng **không** đạt mức ý nghĩa thống kê 5%, nên không đủ bằng chứng để khẳng định hiệu ứng ngày nhận lương.
-
-### 3.3. Theo tháng và cửa sổ Black Friday 2017 (`2017-11-20` đến `2017-11-30`)
-- Do chuỗi dài ~19,5 tháng (chỉ có đủ 1 tháng 11 duy nhất là `2017-11`), chưa đủ dữ liệu để kết luận chu kỳ mùa vụ năm ổn định.
-- Trong cửa sổ 11 ngày quanh Black Friday (`2017-11-20` đến `2017-11-30`):
-  - Doanh thu TB: **51,160.66 BRL/ngày** (gấp **2.38 lần** mức **21,513.39 BRL/ngày** của 583 ngày còn lại).
-  - Số đơn hàng TB: **386.91 đơn/ngày** (gấp **2.47 lần** mức **156.56 đơn/ngày**).
-  - Số item TB: **452.18 item/ngày** (gấp **2.53 lần** mức **178.60 item/ngày**).
-  - Đỉnh cao nhất là ngày `2017-11-24` với `149,916.58 BRL`, `1,147` đơn và `1,345` item.
+- **Số quan sát:** `731` ngày liên tục (`2023-01-01` → `2024-12-31`), `0` ngày thiếu, `0` ngày trùng, `0` giá trị null hoặc âm, kiểu `int64`.
+- **Tổng doanh thu 24 tháng:** **`174,551,663,000` VND** (~`174.55` tỷ VND).
+- **Biến mục tiêu:** Doanh thu hàng hóa mô phỏng gán hồi cứu theo `order_date` cho các đơn thỏa mãn đồng thời `order_status == "delivered"` và `payment_status == "paid"` (không gồm phí vận chuyển).
 
 ---
 
-## 4. Phân tích phân phối và ngoại lai (Phần D)
+## 3. Revenue Distribution
 
-- **Độ lệch (`Skewness`):** **`2.2391`** (lệch phải mạnh).
-- **Độ nhọn dư (`Excess Kurtosis`):** **`19.3764`** (đuôi nặng do đỉnh khuyến mãi lớn).
-- **Hệ số biến thiên (`CV`):** **`55.19%`** (mức biến động đáng kể trên toàn chuỗi).
-- **Đối chiếu 6 ngày vượt ngưỡng trên IQR (`> 52,387.01 BRL`):**
-  - `2017-11-24`: `149,916.58 BRL` | `1,147` đơn | `1,345` item (`111.46 BRL/item`)
-  - `2017-11-25`: `59,928.51 BRL` | `487` đơn | `569` item (`105.32 BRL/item`)
-  - `2018-05-16`: `55,562.13 BRL` | `351` đơn | `400` item (`138.91 BRL/item`)
-  - `2018-08-06`: `53,475.41 BRL` | `363` đơn | `421` item (`127.02 BRL/item`)
-  - `2018-05-07`: `52,726.03 BRL` | `363` đơn | `409` item (`128.91 BRL/item`)
-  - `2018-05-14`: `52,633.10 BRL` | `355` đơn | `404` item (`130.28 BRL/item`)
-  - **Nhận định:** Giá trung bình mỗi item (`105.32`–`138.91 BRL`) hoàn toàn bình thường; các ngày này tăng cao do lượng đơn hàng tăng thực tế, không phải lỗi dữ liệu, do đó được giữ nguyên toàn bộ.
+| Chỉ tiêu phân phối | Giá trị đo được |
+| :--- | ---: |
+| Mean (`VND/ngày`) | `238,784,764.71` |
+| Median (`VND/ngày`) | `226,382,000.00` |
+| Standard Deviation (`VND`) | `89,253,054.43` |
+| Coefficient of Variation (`CV`) | `37.38%` |
+| Min / Max (`VND`) | `61,890,000` / `799,204,000` |
+| Q1 (25%) / Q3 (75%) / IQR (`VND`) | `178,811,000` / `284,033,000` / `105,222,000` |
+| P95 / P99 (`VND`) | `390,985,500` / `536,836,900` |
+| Skewness / Excess Kurtosis | `1.3669` / `4.1689` |
+| Jarque-Bera test (`stat` / `p-value`) | `746.79` / `6.857e-163` |
 
-![Phân phối Histogram, KDE và Boxplot daily_delivered_revenue](eda/04_distribution_outliers.png)
+![Target Distribution](eda/01_target_distribution.png)
 
----
-
-## 5. Phân tích tự tương quan — Chuỗi gốc vs Chuỗi sai phân bậc nhất (Phần E)
-
-Để tách bạch tự tương quan do **xu hướng và quán tính mức nền** khỏi **tín hiệu chu kỳ tuần**, ta tính ACF (tối đa 60 lag), PACF (tối đa 30 lag) kèm khoảng tin cậy 95% thống nhất giữa bảng số liệu và biểu đồ `plot_acf`/`plot_pacf` (`alpha = 0.05`: `plot_acf` dùng dải Bartlett 95% giãn theo lag từ `±0.0805` đến `±0.1139`; `plot_pacf` dùng chuẩn tắc $\pm z_{0.975}/\sqrt{593} = \pm 0.080486$, tương đương về mặt thống kê với ngưỡng xấp xỉ $\pm 1.96/\sqrt{593} = \pm 0.080488$ và cho cùng kết quả kiểm tra vượt ngưỡng ở mọi lag 1–30) và kiểm định Ljung-Box trên cả chuỗi gốc và chuỗi sai phân bậc nhất `revenue_diff = revenue.diff().dropna()`:
-
-| Độ trễ (`lag`) | `ACF_gốc` | `ACF_sai_phân` (`vượt CI 95%`) | `PACF_gốc` | `PACF_sai_phân` (`vượt CI 95%`) | Ghi chú đối chiếu |
-| :---: | ---: | :---: | ---: | :---: | :--- |
-| `1` | `0.7443` | `-0.2721` (`True`) | `0.7443` | `-0.2721` (`True`) | Tự tương quan âm ngắn hạn sau sai phân |
-| `2` | `0.6260` | `-0.1905` (`True`) | `0.1615` | `-0.2857` (`True`) | Cấu trúc ngắn hạn của chuỗi sai phân |
-| `3` | `0.6046` | `-0.0354` (`False`) | `0.2157` | `-0.2114` (`True`) | `ACF_sai_phân` rơi vào trong CI 95% |
-| `6` | `0.6012` | `0.0000` (`False`) | `0.2239` | `-0.2101` (`True`) | Lag liền trước chu kỳ tuần |
-| **`7`** | **`0.6388`** | **`+0.2024` (`True`)** | `0.1799` | **`+0.0295` (`False`)** | `ACF_sai_phân` vượt CI 95%, nhưng `PACF_sai_phân` nhỏ (`0.0295`) |
-| `8` | `0.5739` | `+0.0292` (`False`) | `-0.0562` | `+0.0647` (`False`) | Nằm trong CI 95% |
-| **`14`** | **`0.5195`** | **`+0.2053` (`True`)** | `0.1086` | `+0.0629` (`False`) | Đỉnh chu kỳ 2 tuần vượt CI 95% ở ACF |
-| **`21`** | **`0.4520`** | **`+0.1882` (`True`)** | `0.1077` | `+0.0230` (`False`) | Đỉnh chu kỳ 3 tuần vượt CI 95% ở ACF |
-| **`28`** | **`0.4038`** | **`+0.1524` (`True`)** | `0.0532` | `-0.0061` (`False`) | Đỉnh chu kỳ 4 tuần vượt CI 95% ở ACF |
-| `35 / 42 / 49 / 56` | `0.4151 / 0.4649 / 0.4645 / 0.4264` | `+0.1542 / +0.1387 / +0.1354 / +0.1941` (đều `True`) | — | — | Bội số của 7 duy trì vượt CI 95% đến tuần 8 |
-
-- **Kiểm định Ljung-Box** (kiểm định tự tương quan tổng thể, không phải kiểm định riêng cho mùa vụ tuần):
-  - Chuỗi gốc: `lag 7 = 1,655.13` (`p = 0.0`), `lag 14 = 2,695.62` (`p = 0.0`), `lag 28 = 3,958.45` (`p = 0.0`).
-  - Chuỗi sai phân bậc 1: `lag 7 = 107.30` (`p = 3.34e-20`), `lag 14 = 146.14` (`p = 4.24e-24`), `lag 28 = 209.46` (`p = 1.10e-29`).
-- **Diễn giải chặt chẽ:**
-  - Chuỗi gốc có tự tương quan mạnh (`0.40–0.74`) chịu chi phối lớn từ xu hướng tăng.
-  - Sau khi sai phân bậc 1, chuỗi sai phân vẫn còn cấu trúc tự tương quan (Ljung-Box bác bỏ giả thuyết nhiễu trắng tổng thể).
-  - Các bội số của 7 trên `ACF_sai_phân` (`7: 0.2024`, `14: 0.2053`, `21: 0.1882`, `28: 0.1524`) đều vượt dải khoảng tin cậy 95% và tạo tín hiệu đáng chú ý hỗ trợ giả thuyết chu kỳ tuần; tuy nhiên điều này **không** tự động chứng minh mùa vụ tuần (nhất là khi `PACF_sai_phân` tại `lag 7` chỉ đạt `0.0295`), nên cần kiểm chứng tiếp thông qua hiệu năng dự báo thực nghiệm ở các Task sau.
-
-![Đối chiếu ACF và PACF giữa chuỗi gốc và chuỗi sai phân bậc 1 kèm khoảng tin cậy 95%](eda/05_acf_pacf.png)
+*Nhận xét:* Phân phối lệch phải rõ rệt (`Mean > Median`, `Skewness = 1.3669`, `Excess Kurtosis = 4.1689`) và không tuân theo phân phối chuẩn (`Jarque-Bera p = 6.857e-163`), chủ yếu do sự hiện diện của các ngày cao điểm cuối năm và ngày khuyến mãi. Vì các thuật toán cây (Random Forest, XGBoost) không giả định phân phối chuẩn và việc giữ nguyên đơn vị VND giúp trực tiếp tính `MAE`/`RMSE` bằng VND, không mặc định log-transform target ở giai đoạn này.
 
 ---
 
-## 6. Kiểm tra tính dừng — Augmented Dickey-Fuller (Phần F)
+## 4. Trend Analysis
 
-Kiểm định giả thuyết $H_0$: chuỗi có nghiệm đơn vị (unit root) trên các thiết lập thành phần deterministic khác nhau:
+- **Hồi quy xu hướng tuyến tính (OLS chẩn đoán):** Slope toàn kỳ `+213,220.23 VND/ngày` (`R² = 0.2545`, `p = 1.891e-48`, Pearson `r(time, revenue) = 0.5045`). Tương quan giữa số đơn hàng ngày và doanh thu là `r = 0.9562`.
+- **Đối chiếu theo nửa năm (`Mean` VND/ngày / `Mean Orders`):**
+  - `2023-H1`: `182.60M` VND (`149.45` đơn/ngày)
+  - `2023-H2`: `230.43M` VND (`190.15` đơn/ngày)
+  - `2024-H1`: `242.16M` VND (`196.13` đơn/ngày)
+  - `2024-H2`: `299.07M` VND (`247.31` đơn/ngày)
+- **Tăng trưởng cùng kỳ theo Quý (YoY Mean Daily Revenue `2024` vs. `2023`):**
+  - `Q1`: `163.11M` → `225.23M` (**`+38.09%`**)
+  - `Q2`: `201.88M` → `259.09M` (**`+28.34%`**)
+  - `Q3`: `199.48M` → `278.10M` (**`+39.41%`**)
+  - `Q4`: `261.38M` → `320.04M` (**`+22.45%`**)
 
-| Chuỗi kiểm định | Thành phần deterministic | `ADF_statistic` | `p-value` | `lags_used` | `nobs` | Critical Values (`1%` / `5%` / `10%`) | Diễn giải |
-| :--- | :---: | ---: | ---: | ---: | ---: | :---: | :--- |
-| Chuỗi gốc (`constant`) | `c` | `-3.0275` | `0.032405` | 15 | 578 | `-3.4417` / `-2.8666` / `-2.5694` | Bác bỏ $H_0$ ở mức 5%, chưa đủ cơ sở bác bỏ ở 1% |
-| Chuỗi gốc (`constant + trend`) | `ct` | `-5.2413` | `7.3136e-05` | 15 | 578 | `-3.9745` / `-3.4181` / `-3.1315` | Bác bỏ $H_0$ ở cả 1% và 5% |
-| Sai phân bậc 1 (`constant`) | `c` | `-8.0910` | `1.3783e-12` | 19 | 573 | `-3.4418` / `-2.8666` / `-2.5695` | Bằng chứng mạnh về tính dừng ($p = 1.38 \times 10^{-12}$) |
+![Trend Analysis](eda/02_trend_analysis.png)
+![Monthly and Quarterly Trend](eda/03_monthly_quarterly_trend.png)
 
-- **Diễn giải chính xác & Giới hạn:**
-  - Với mô hình ADF chỉ có `constant`, `p-value = 0.0324` bác bỏ giả thuyết nghiệm đơn vị ở mức ý nghĩa 5%, nhưng **chưa đủ cơ sở bác bỏ ở mức 1%**.
-  - Khi bổ sung thành phần xu hướng (`constant + trend`), kết quả tiếp tục bác bỏ giả thuyết nghiệm đơn vị ($p = 7.31 \times 10^{-5}$).
-  - Chuỗi sai phân bậc 1 cho bằng chứng mạnh hơn rõ rệt về tính dừng theo kiểm định ADF ($p = 1.38 \times 10^{-12}$).
-  - Do đó, kết luận về tính dừng của chuỗi gốc **phụ thuộc vào cách thiết lập thành phần deterministic** và có thể chịu ảnh hưởng từ xu hướng tăng trưởng cũng như sự thay đổi cấu trúc giai đoạn 2017–2018; không kết luận giản lược rằng chuỗi gốc chắc chắn dừng hay chắc chắn không dừng.
-  - **Lưu ý cho các Task sau:** Không suy luận rằng mọi mô hình Machine Learning đều bắt buộc phải sai phân dữ liệu; việc thiết kế biến trễ (`lag`), `rolling statistics` hoặc biến đổi mục tiêu sẽ được đánh giá thực nghiệm ở Task 05 và các Task mô hình hóa sau.
-
----
-
-## 7. Kiểm tra độ nhạy phạm vi thời gian: Phương án A vs Phương án B (Phần G)
-
-So sánh tập chính thức **A (`2017-01-05`–`2018-08-21`)** với tập mở rộng phân tích phụ **B (`2017-01-05`–`2018-08-29`, gồm thêm 681 đơn `delivered`)** trong [sensitivity_A_vs_B.csv](eda/sensitivity_A_vs_B.csv):
-
-| Chỉ số so sánh | Phương án A (`..08-21`) | Phương án B (`..08-29`) | Chênh lệch / Nhận xét |
-| :--- | ---: | ---: | :--- |
-| Số ngày | `594` | `602` | `+8` ngày |
-| Tổng doanh thu (`BRL`) | `13,105,072.33` | `13,181,027.13` | `+75,954.80 BRL` (`+0.58%`) |
-| Mean (`BRL`) | `22,062.41` | `21,895.39` | `-167.02 BRL` |
-| Median (`BRL`) | `20,493.47` | `20,314.26` | `-179.21 BRL` |
-| Std (`BRL`) / CV (%) | `12,176.84` / `55.19%` | `12,200.77` / `55.72%` | Tăng nhẹ độ phân tán |
-| **Trung bình 7 ngày cuối (`BRL`)** | **`31,619.34`** | **`7,958.22`** | **Giảm `-74.83%`** do sụt giảm cuối kỳ |
-| **Doanh thu ngày cuối (`BRL`)** | **`26,274.06`** | **`1,546.04`** | Rơi xuống đáy thấp bất thường |
-| `ACF(1)` / `ACF(7)` / `ACF(14)` / `ACF(28)` | `0.7443` / `0.6388` / `0.5195` / `0.4038` | `0.7459` / `0.6221` / `0.4936` / `0.3821` | Tự tương quan chu kỳ 7, 14, 28 suy yếu |
-
-![So sánh phần đuôi chuỗi doanh thu giữa Phương án A và B](eda/06_sensitivity_tail_A_vs_B.png)
-
-- **Nhận xét khách quan:** **681 đơn giao thành công trong giai đoạn `22–29/08/2018` là giao dịch thực tế**, không phải dữ liệu lỗi và không bị xóa khỏi dữ liệu gốc. Tuy nhiên, doanh thu và số đơn giảm mạnh liên tục ở phần đuôi (TB 7 ngày cuối tụt từ `31,619.34 BRL` xuống `7,958.22 BRL`, ngày `29/08` còn `1,546.04 BRL`), sau đó không còn đơn giao thành công đến hết dữ liệu CSV (`17/10/2018`). Đây có thể là dấu hiệu phần đuôi bị kiểm duyệt phải (**right-censoring**) hoặc dữ liệu trích xuất cuối kỳ chưa phản ánh đầy đủ các đơn hàng. Vì vậy, giữ **Phương án A** (`2017-01-05` đến `2018-08-21`) làm phạm vi phân tích chính là hợp lý để tránh đưa đoạn suy giảm bất thường vào cửa sổ đánh giá dự báo; Phương án B chỉ dùng để phân tích độ nhạy.
+*Nhận xét:* Doanh thu tăng trưởng liên tục từ 2023 sang 2024 qua tất cả 4 quý cùng kỳ (chứng tỏ đây là xu hướng thực sự chứ không chỉ do cao điểm vài tháng Q4). Tốc độ tăng YoY ở `Q4` (`+22.45%`) chậm hơn `Q1` (`+38.09%`) và `Q3` (`+39.41%`), phù hợp với đặc tính tăng trưởng dần bão hòa theo thiết kế.
 
 ---
 
-## 8. Tổng kết và định hướng Task 05
+## 5. Seasonality Analysis
 
-1. **Tổng hợp các tín hiệu chính:** Chuỗi có xu hướng tăng trưởng mạnh trong 2017 và đi ngang ở nền cao năm 2018; kiểm định Wald đồng thời trên cả hai mô hình HAC (tuyến tính và phân đoạn `2018-01-01`) khẳng định khác biệt tổng thể theo thứ trong tuần, với **Thứ 5, Thứ 7 và Chủ Nhật** còn ý nghĩa sau hiệu chỉnh Holm-Bonferroni (`p_Holm < 0.005`), còn **Thứ 6** không còn ý nghĩa sau hiệu chỉnh Holm (`p_Holm ~ 0.137–0.143`); cấu trúc `ACF_sai_phân` vượt khoảng tin cậy 95% tại `lag 7, 14, 21, 28` hỗ trợ giả thuyết chu kỳ tuần (dù `PACF_sai_phân(7) = 0.0295` nhỏ); phân phối lệch phải (`skew = 2.24`, `CV = 55.19%`) với 6 đỉnh hợp lệ theo IQR (nổi bật là Black Friday `2017-11-24`).
-2. **Định hướng Feature Engineering (Task 05 — chưa tạo trong Task 04):**
-   - *Calendar features:* `day_of_week`, `is_weekend`, `day_of_month`, `month`, `week_of_year`, mã hóa chu kỳ `sin`/`cos`.
-   - *Lag features:* `lag_1`, `lag_2`, `lag_3`, `lag_7`, `lag_14`, `lag_21`, `lag_28` (đảm bảo không rò rỉ dữ liệu trong dự báo đa bước 14 ngày).
-   - *Rolling statistics (chỉ tính trên giá trị quá khứ trước mốc dự báo):* `rolling_mean_7`, `rolling_std_7`, `rolling_mean_14`, `rolling_mean_28`, `rolling_median_7`.
-   - *Thử nghiệm biến đổi mục tiêu:* Có cơ sở để **thử nghiệm đối chiếu** `log1p(y)` hoặc sai phân trên tập validation ở các task sau nhằm xử lý độ lệch phải và phương sai thay đổi theo quy mô, luôn quy đổi về đơn vị `BRL` để so sánh công bằng trên `MAE`, `RMSE`, `sMAPE`; không mặc định mọi mô hình ML đều phải sai phân.
-3. **Giới hạn cần lưu ý:** Độ dài ~19,5 tháng chỉ có 1 mùa Black Friday; **Daily Delivered Revenue** là giá trị hàng hóa được phân bổ hồi cứu theo ngày đặt hàng (không phải doanh thu kế toán và không quan sát đầy đủ tại thời điểm đặt mua); thiếu biến ngoại sinh về chiến dịch khuyến mãi.
+### 5.1. Weekly Seasonality (`Mon–Sun` & OLS + HAC `maxlags=7` + Holm-Bonferroni)
+| Thứ | Số ngày | Mean (triệu VND) | Median (triệu VND) | Std (triệu VND) | CV (%) | Coef vs. Mon (HAC, VND) | `p-value (Holm)` |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Mon` | 105 | 258.92 | 241.01 | 90.15 | 34.82% | *Nhóm tham chiếu* | — |
+| `Tue` | 105 | 252.78 | 243.79 | 84.75 | 33.53% | `-6,353,425` | `1.0000` (NS) |
+| `Wed` | 104 | 251.86 | 241.96 | 82.23 | 32.65% | `-6,732,021` | `1.0000` (NS) |
+| `Thu` | 104 | 257.61 | 235.13 | 105.49 | 40.95% | `-1,202,102` | `1.0000` (NS) |
+| `Fri` | 104 | 279.99 | 271.33 | 85.64 | 30.59% | `+20,972,462` | `0.1781` (NS; raw `0.0445`) |
+| `Sat` | 104 | 187.47 | 180.58 | 59.98 | 31.99% | `-71,764,734` | **`0.0000`** (`p < 0.001`) |
+| `Sun` | 105 | 183.08 | 176.04 | 58.86 | 32.15% | `-75,625,851` | **`0.0000`** (`p < 0.001`) |
+
+- **Joint Wald test** cho 6 biến giả thứ trong tuần dưới sai số chuẩn `HAC (maxlags=7)` kiểm soát `time_idx`: **`F = 260.3117`, `p = 2.562e-53`**. Cuối tuần (`Sat`, `Sun`) thấp hơn có ý nghĩa thống kê rất mạnh so với đầu/giữa tuần.
+
+### 5.2. Monthly, Quarterly, Annual & Promotion Patterns
+- **Theo tháng (`2023` vs `2024`):** Tháng 1–2 ở mức nền thấp (`190.06M` và `190.59M` VND/ngày gộp 2 năm), tăng dần giữa năm (`219.40M–240.63M`), và đạt đỉnh vào Tháng 11–12 (`301.37M` và `308.65M` VND/ngày — gấp **`1.60x`** giai đoạn Tháng 1–2). Tuy nhiên, chuỗi chỉ có **`2` chu kỳ năm (`2023`, `2024`)**, do đó **không khẳng định chắc chắn** đã chứng minh quy luật annual seasonality dài hạn.
+- **Khuyến mãi (`is_promo_period` — chỉ phục vụ mô tả):** `44` ngày khuyến mãi có Mean `356.67M` VND (Median `322.48M`), so với `687` ngày thường có Mean `231.23M` VND (Median `222.16M`) — chênh **`+54.25%` Mean** (`+45.15%` Median). Không suy diễn quan hệ nhân quả và không tự động đưa `is_promo_period` làm predictor tương lai nếu chưa biết trước tại forecast origin.
+
+![Seasonality Patterns](eda/04_seasonality_patterns.png)
+
+---
+
+## 6. Time Series Decomposition (`period = 7`)
+
+| Mô hình phân rã | Resid Std (2023) | Resid Std (2024) | Tỷ lệ Std 2024/2023 | Nhận xét chính |
+| :--- | ---: | ---: | :---: | :--- |
+| **Additive (`period=7`)** | `48,167,488` VND | `63,412,892` VND | `1.32x` | Phương sai phần dư chiếm `39.76%` tổng phương sai và phình to theo mức nền |
+| **Multiplicative (`period=7`)** | `0.2170` | `0.2144` | **`0.99x`** | Độ lệch chuẩn tương đối gần như không đổi qua 2 năm (overall `0.2156`) |
+
+- **Hệ số mùa vụ tuần dạng nhân:** `Mon=1.081`, `Tue=1.050`, `Wed=1.058`, `Thu=1.067`, `Fri=1.186`, `Sat=0.790`, `Sun=0.768`. Thành phần chu kỳ tuần ổn định rõ rệt qua 2023 và 2024, nhưng cấu trúc dao động tỷ lệ thuận với mức nền (multiplicative). Không dùng `period=365` làm bằng chứng chứng minh annual seasonality do độ dài chuỗi chỉ có `731` ngày.
+
+![Time Series Decomposition](eda/05_ts_decomposition_period7.png)
+
+---
+
+## 7. Autocorrelation & Partial Autocorrelation
+
+Ngưỡng tham chiếu 95% (`±1.96/√N`): **`±0.0725`** (`N = 731` chuỗi gốc; `N = 730` sai phân bậc 1). PACF tính bằng `method='ywm'`.
+
+| Lag | ACF (Gốc) | ACF (Sai phân 1) | PACF `ywm` (Gốc) | PACF `ywm` (Sai phân 1) |
+| ---: | ---: | ---: | ---: | ---: |
+| `1` | `0.4182` | `-0.3955` | `0.4182` | `-0.3955` |
+| `2` | `0.2952` | `-0.1028` | `0.1458` | `-0.3073` |
+| `3` | `0.2941` | `0.0431` | `0.1582` | `-0.1722` |
+| `7` | `0.4221` | `0.1731` | `0.2612` | `-0.0888` |
+| `14` | `0.4439` | `0.2373` | `0.2400` | `-0.0458` |
+| `21` | `0.4216` | `0.2883` | `0.1741` | `0.1087` |
+| `28` | `0.3537` | `0.1603` | `0.0518` | `0.0151` |
+
+- **Ljung-Box test:** Bác bỏ giả thuyết nhiễu trắng ở cả chuỗi gốc (`p = 2.84e-112` tại lag 7; `6.88e-201` tại lag 14) lẫn chuỗi sai phân bậc 1 (`p = 5.42e-30` tại lag 7; `6.88e-38` tại lag 14).
+- *Diễn giải:* Chuỗi gốc có tự tương quan cao kéo dài phần lớn do xu hướng tăng + chu kỳ tuần. Sau khi lấy sai phân bậc 1, `ACF(1)` âm (`-0.3955` — hiện tượng over-differencing ngắn hạn điển hình khi sai phân thành phần dao động quanh trend), trong khi `ACF` tại các bội số của `7` (`0.1731`, `0.2373`, `0.2883`, `0.1603`) vẫn dương vượt ngưỡng `0.0725`, cung cấp bằng chứng hỗ trợ sự tồn tại của cấu trúc phụ thuộc chu kỳ `7` ngày. Không tự động suy ra bậc ARIMA chỉ từ đồ thị này.
+
+![ACF and PACF Diagnostics](eda/06_acf_pacf_diagnostics.png)
+
+---
+
+## 8. Stationarity Analysis (`ADF` & `KPSS`)
+
+| Chuỗi | Kiểm định | Deterministic | Statistic | `p-value` | Lags | Critical Values (`1% / 5% / 10%`) | Kết luận ở mức `5%` |
+| :--- | :--- | :--- | ---: | ---: | ---: | :---: | :--- |
+| `Original` | `ADF` | Constant (`c`) | `-1.5852` | `0.491019` | 20 | `-3.440 / -2.866 / -2.569` | Không bác bỏ H0 (có unit root) |
+| `Original` | `KPSS` | Constant (`c`) | `3.4216` | `0.010000` | 14 | `0.739 / 0.463 / 0.347` | Bác bỏ H0 (không dừng mức hằng) |
+| `Original` | `ADF` | Const + Trend (`ct`) | `-3.5661` | `0.032829` | 20 | `-3.972 / -3.417 / -3.131` | Bác bỏ H0 ở 5% (không ở 1%) |
+| `Original` | `KPSS` | Const + Trend (`ct`) | `0.1613` | `0.037221` | 6 | `0.216 / 0.146 / 0.119` | Bác bỏ H0 ở 5% (không dừng tuyến tính) |
+| `First Diff (d=1)` | `ADF` | Constant (`c`) | `-9.2908` | `0.000000` | 20 | `-3.440 / -2.866 / -2.569` | **Bác bỏ H0 (dừng)** |
+| `First Diff (d=1)` | `KPSS` | Constant (`c`) | `0.0660` | `0.100000` | 93 | `0.739 / 0.463 / 0.347` | **Không bác bỏ H0 (dừng)** |
+| `Seasonal Diff (d=7)` | `ADF` | Constant (`c`) | `-9.3745` | `0.000000` | 20 | `-3.440 / -2.866 / -2.569` | **Bác bỏ H0 (dừng)** |
+| `Seasonal Diff (d=7)` | `KPSS` | Constant (`c`) | `0.0083` | `0.100000` | 7 | `0.739 / 0.463 / 0.347` | **Không bác bỏ H0 (dừng)** |
+
+*Diễn giải sự khác biệt ADF vs. KPSS:* Trên chuỗi gốc dưới dạng `'c'`, cả ADF và KPSS đều nhất quán kết luận **không dừng**. Dưới dạng `'ct'`, ADF bác bỏ unit root ở mức 5% (`p = 0.0328`) nhưng KPSS cũng bác bỏ tính dừng quanh xu hướng tuyến tính (`p = 0.0372`) — nguyên nhân hợp lý là xu hướng tăng của chuỗi có tính phi tuyến (logistic bão hòa) kết hợp biến động mạnh cuối năm nên một đường xu hướng thẳng chưa khử hết cấu trúc phần dư. Trên `d=1` và `d=7`, cả hai kiểm định đồng thuận chuỗi dừng hoàn toàn.
+
+---
+
+## 9. Volatility Analysis
+
+- **Theo năm:** `2023` (`Std = 74.20M`, `CV = 35.89%`, trung bình `|daily % change| = 33.50%`) so với `2024` (`Std = 91.58M`, `CV = 33.82%`, trung bình `|daily % change| = 31.45%`). Độ lệch chuẩn tuyệt đối tăng theo quy mô doanh thu nhưng **mức biến động tương đối (`CV`) ổn định nhẹ hơn ở năm 2024**.
+- **Top tháng biến động mạnh theo `CV`:** `2024-11` (`41.02%`, `7` ngày promo), `2024-04` (`39.41%`, xuất hiện ngày spike `605.17M`), `2023-02` (`39.16%`), `2023-12` (`38.65%`, `5` ngày promo), `2023-11` (`37.23%`, `7` ngày promo).
+- *Lưu ý:* Đây là chẩn đoán mô tả; không kết luận hiệu ứng ARCH/GARCH khi chưa chạy kiểm định mô hình phương sai có điều kiện.
+
+![Volatility Analysis](eda/07_volatility_analysis.png)
+
+---
+
+## 10. Outlier Analysis
+
+- **Ngưỡng `1.5 × IQR`:** `[20,978,000 ; 441,866,000]` VND → phát hiện **`17` ngày vượt ngưỡng trên** (`0` ngày dưới ngưỡng dưới); trong đó **`10` ngày trùng `|Z-score| > 3`**.
+- **Phân loại theo bằng chứng giao dịch:**
+  - `Data errors`: **`0`** ngày.
+  - `Promotion-driven spikes`: **`10`** ngày (gồm `2023-11-23`, `2023-11-24`, `2023-12-14`, `2024-09-09`, `2024-11-11`, `2024-11-13`, `2024-11-25`, `2024-11-28` đạt đỉnh `799.20M` VND / `Z=6.28`, `2024-12-12`, `2024-12-13`).
+  - `Genuine extreme observations (non-promo)`: **`7`** ngày (`2024-04-29` đạt `605.17M` / `Z=4.10`, `2024-09-18`, `2024-10-02`, `2024-11-08`, `2024-12-03`, `2024-12-06`, `2024-12-25`), phù hợp kịch bản đột biến đơn sỉ/cao điểm trong thiết kế mô phỏng.
+- Toàn bộ `17` ngày đều được **giữ nguyên** (không xóa, không winsorize).
+
+![Outlier Analysis](eda/08_outlier_analysis.png)
+
+---
+
+## 11. Forecasting Implications
+
+| Quan sát | Bằng chứng thực nghiệm | Hàm ý đối với bài toán dự báo `14` ngày |
+| :--- | :--- | :--- |
+| **Trend** | OLS slope `+213.2k VND/ngày` (`r=0.5045`), tăng YoY `Q1–Q4` từ `+22.45%` đến `+39.41%` | Mô hình phải nắm bắt được dịch chuyển mức nền; cần đặc biệt kiểm tra rủi ro không ngoại suy của mô hình cây (RF, XGBoost) so với Ridge khi giai đoạn Test (`2024-10-23` → `2024-12-31`) ở mức doanh thu cao nhất toàn chuỗi. |
+| **Weekly seasonality** | `Sat/Sun` thấp hơn đáng kể (`HAC Wald p = 2.56e-53`), hệ số nhân ổn định `0.99x` | Cần đưa các biến lịch tuần (`day_of_week`, `is_weekend`, `sin/cos`) và lag bội số `7` (`7, 14, 21, 28`) làm giả thuyết trọng tâm cho Task 05–06. |
+| **Autocorrelation** | `ACF` gốc lag `1=0.4182`, `7=0.4221`, `14=0.4439`; `Ljung-Box p < 1e-29` trên sai phân | Lịch sử ngắn hạn (`lag 1–3`) và thống kê trượt quá khứ (`shifted rolling 7/14/28`) có tiềm năng đóng góp tín hiệu dự báo cao. |
+| **Non-stationarity** | Chuỗi gốc không dừng quanh hằng số (`KPSS p=0.01`, `ADF p=0.491`); `d=1` & `d=7` dừng mạnh | Không mặc định bắt buộc sai phân target cho mọi mô hình ML, nhưng cần đối chiếu thực nghiệm hiệu năng giữa các họ mô hình khi chuỗi có trend. |
+| **Volatility & Spikes** | `CV = 37.38%`, biến động tuyệt đối lớn ở Q4; `17` ngày spike (trong đó `10` ngày promo) | Cần đánh giá đồng thời `MAE`, `RMSE` và `sMAPE`; lưu ý giai đoạn Test Q4 có nhiều ngày promo (`11-11`, Black Friday, `12-12`) trong khi không dùng cờ promo tương lai nếu không biết trước origin. |
+| **14-day Horizon** | Cập nhật đệ quy `14` bước từ `origin` | Bắt buộc kiểm tra sai số tổng hợp lẫn đường cong sai số theo từng bước `h = 1..14` qua 5 expanding folds ở Task 06. |
+
+---
+
+## 12. Kết luận
+
+Chuỗi `daily_delivered_revenue` của **NovaCommerce (`731` ngày)** mang đầy đủ các đặc tính kinh điển của dữ liệu thương mại điện tử: phân phối lệch phải, xu hướng tăng trưởng dương theo năm, chu kỳ tuần mạnh và ổn định (`Sat/Sun` thấp hơn rõ rệt), tự tương quan có ý nghĩa tại ngắn hạn và bội số của `7`, không dừng quanh mức hằng số trên chuỗi gốc nhưng dừng trên sai phân bậc `1` và `7`, cùng các đợt tăng vọt vào mùa cao điểm Q4 / ngày khuyến mãi. Do chuỗi chỉ dài `2` năm, mùa vụ năm chưa đủ chu kỳ để khẳng định dài hạn và mọi giả thuyết về feature (`lag`, `rolling`, `calendar`, `time_idx`) sẽ được kiểm chứng thực nghiệm nghiêm ngặt ở **Task 05–06**.
