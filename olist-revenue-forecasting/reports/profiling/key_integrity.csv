@@ -1,0 +1,4 @@
+﻿relationship,join_key,left_records,right_records,matched_count,unmatched_count,match_rate_pct,notes
+Orders <-> Order Items,order_id,99441,112650,98666,0,100.0,0 order_id trong order_items thiếu ở orders; 775 order_id trong orders không có dòng item nào
+Order Items <-> Products,product_id,112650,32951,112650,0,100.0,"32,951 product_id duy nhất trong order_items khớp 100% với products"
+Products <-> Category Translation,product_category_name,32951,71,32328,623,98.1093,"610 sản phẩm thiếu product_category_name (NaN) và 13 sản phẩm thuộc 2 danh mục chưa có bản dịch: ['pc_gamer', 'portateis_cozinha_e_preparadores_de_alimentos']"

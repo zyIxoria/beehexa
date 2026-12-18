@@ -1,0 +1,5 @@
+﻿table_name,total_rows,exact_row_duplicates,exact_row_duplicate_rate_pct,primary_key,primary_key_duplicates,is_primary_key_unique
+orders,99441,0,0.0,order_id,0,True
+order_items,112650,0,0.0,order_id + order_item_id,0,True
+products,32951,0,0.0,product_id,0,True
+category_translation,71,0,0.0,product_category_name,0,True
