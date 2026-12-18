@@ -1,0 +1,160 @@
+# Báo cáo Exploratory Data Analysis & Time Series Diagnostics (Task 04)
+
+> **Phạm vi:** Báo cáo kết quả phân tích khám phá dữ liệu (EDA) và chẩn đoán đặc trưng chuỗi thời gian trên tập dữ liệu sạch [daily_delivered_revenue.csv](../data/processed/daily_delivered_revenue.csv) thông qua notebook [04_eda_time_series_diagnostics.ipynb](../notebooks/04_eda_time_series_diagnostics.ipynb). Mọi kết quả dưới đây được trích xuất trực tiếp từ dữ liệu thực tế; chưa thực hiện Feature Engineering, chia tập train/test hay huấn luyện mô hình.
+
+---
+
+## 1. Kiểm tra dữ liệu đầu vào (Phần A)
+
+- **Nguồn dữ liệu:** `data/processed/daily_delivered_revenue.csv`
+- **Số dòng / số cột:** **594 ngày** × **3 cột giá trị** (`daily_delivered_revenue`: `float64`, `daily_order_count`: `int64`, `daily_item_count`: `int64`) theo chỉ mục ngày `date`
+- **Phạm vi thời gian:** `2017-01-05` đến `2018-08-21` (khớp `config.json`)
+- **Tần suất:** Hằng ngày (`D`), **0** ngày thiếu, **0** ngày trùng lặp, **0** giá trị thiếu và **0** giá trị âm ở biến mục tiêu
+- **Thống kê mô tả `daily_delivered_revenue` (`BRL`):**
+  - Tổng doanh thu: **13,105,072.33 BRL**
+  - Trung bình (`mean`): **22,062.41 BRL** | Độ lệch chuẩn (`std`): **12,176.84 BRL**
+  - Nhỏ nhất (`min`): **396.90 BRL** | Trung vị (`median`): **20,493.47 BRL** | Lớn nhất (`max`): **149,916.58 BRL**
+  - Phân vị: `p05 = 6,054.05`, `Q1 (25%) = 13,146.48`, `Q3 (75%) = 28,842.69`, `p95 = 41,112.25`, `p99 = 49,895.91` BRL
+
+---
+
+## 2. Phân tích xu hướng doanh thu (Phần B)
+
+### Kết quả quan sát thực tế
+- **Xu hướng tuyến tính OLS theo ngày:** Độ dốc **`+48.43 BRL/ngày`**, hệ số tương quan Pearson $r = 0.6826$ ($R^2 = 0.4660$, $p = 1.095 \times 10^{-82}$).
+- **Tương quan thứ bậc Spearman theo thời gian:** $\rho = 0.7854$ ($p = 1.985 \times 10^{-125}$).
+- **Mối liên hệ với số lượng đơn hàng:** Tương quan Pearson giữa `daily_delivered_revenue` và `daily_order_count` đạt **$r = 0.9664$** ($p \approx 0$), cho thấy biến động doanh thu gắn chặt với biến động số lượng đơn hàng.
+- **Diễn biến theo tháng** (chi tiết trong [monthly_trend_summary.csv](eda/monthly_trend_summary.csv)):
+  - **Giai đoạn mở rộng (2017-01 đến 2017-11):** Doanh thu trung bình ngày tăng liên tục từ `4,140.68 BRL` (`2017-01`, 27 ngày quan sát) lên `20,911.21 BRL` (`2017-10`) và đạt đỉnh tháng tại `2017-11` với `32,925.51 BRL/ngày` (tổng tháng `987,765.37 BRL`, `7,289` đơn `delivered`).
+  - **Giai đoạn đi ngang ở mức cao (2018-01 đến 2018-08):** Doanh thu trung bình ngày dao động quanh vùng `27,998.50`–`36,315.33 BRL/ngày` (`2018-01`: `29,827.26`, `2018-04`: `32,451.14`, `2018-07`: `27,998.50`, `2018-08` trong 21 ngày đầu đạt `36,315.33 BRL/ngày`). Lưu ý các tháng biên không đủ tháng (`2017-01`: 27 ngày, `2018-08`: 21 ngày) khiến tốc độ `MoM` theo tổng tháng bị thấp giả tạo nếu không xét kèm trung bình ngày.
+
+![Xu hướng chuỗi doanh thu và đường trung bình trượt 7 ngày, 30 ngày](eda/01_trend_daily_rolling.png)
+
+![Doanh thu và số lượng đơn hàng theo tháng](eda/02_monthly_revenue_orders.png)
+
+### Nhận định
+Chuỗi doanh thu có **xu hướng tăng trưởng dài hạn rất rõ rệt** trong năm 2017 và chuyển sang **vùng nền cao ổn định hơn** trong nửa đầu đến tháng 08/2018; động lực chính đến từ tăng trưởng số đơn hàng chứ không phải tăng đột biến đơn giá sản phẩm.
+
+---
+
+## 3. Phân tích mùa vụ và lịch (Phần C)
+
+### 3.1. Theo ngày trong tuần
+Kiểm định phi tham số Kruskal-Wallis cho kết quả **$H = 42.7349$, $p = 1.316 \times 10^{-7}$**, bác bỏ giả thuyết các thứ trong tuần có cùng phân phối doanh thu:
+
+| Ngày trong tuần | Số quan sát | Mean (BRL) | Median (BRL) | Std (BRL) |
+| :--- | ---: | ---: | ---: | ---: |
+| Thứ 2 (`Mon`) | 85 | 25,411.27 | 23,257.84 | 12,823.37 |
+| Thứ 3 (`Tue`) | 85 | 24,823.47 | 24,912.05 | 11,103.46 |
+| Thứ 4 (`Wed`) | 84 | 24,090.13 | 21,392.72 | 11,640.97 |
+| Thứ 5 (`Thu`) | 85 | 22,771.11 | 21,074.93 | 10,777.55 |
+| Thứ 6 (`Fri`) | 85 | 22,293.75 | 18,916.38 | 16,812.32 |
+| Thứ 7 (`Sat`) | 85 | 17,010.09 | 15,309.88 | 8,851.55 |
+| Chủ Nhật (`Sun`) | 85 | 18,060.91 | 17,175.21 | 9,066.41 |
+
+*(Lưu ý: Độ lệch chuẩn của Thứ 6 tăng cao lên `16,812.32 BRL` chủ yếu do ngày Black Friday `2017-11-24` rơi vào Thứ 6.)*
+
+![Phân tích doanh thu theo ngày trong tuần](eda/03_day_of_week_analysis.png)
+
+### 3.2. Theo giai đoạn trong tháng
+- Đầu tháng (ngày 1–10, `n=196`): `mean = 22,614.83`, `median = 21,023.82 BRL`.
+- Giữa tháng (ngày 11–20, `n=200`): `mean = 22,376.55`, `median = 22,170.78 BRL`.
+- Cuối tháng (ngày 21–31, `n=198`): `mean = 21,198.26`, `median = 18,230.31 BRL`.
+- Kiểm định Kruskal-Wallis: **$H = 5.2891$, $p = 0.0710 > 0.05$** — chênh lệch giữa các giai đoạn trong tháng **không** đạt mức ý nghĩa thống kê 5%, nên không đủ bằng chứng để khẳng định hiệu ứng ngày nhận lương.
+
+### 3.3. Theo tháng và cửa sổ Black Friday 2017 (`2017-11-20` đến `2017-11-30`)
+- Do chuỗi dài ~19,5 tháng (chỉ có đủ 1 tháng 11 duy nhất là `2017-11`), chưa đủ dữ liệu để kết luận chu kỳ mùa vụ năm ổn định.
+- Trong cửa sổ 11 ngày quanh Black Friday (`2017-11-20` đến `2017-11-30`):
+  - Doanh thu TB: **51,160.66 BRL/ngày** (gấp **2.38 lần** mức **21,513.39 BRL/ngày** của 583 ngày còn lại).
+  - Số đơn hàng TB: **386.91 đơn/ngày** (gấp **2.47 lần** mức **156.56 đơn/ngày**).
+  - Số item TB: **452.18 item/ngày** (gấp **2.53 lần** mức **178.60 item/ngày**).
+  - Đỉnh cao nhất là ngày `2017-11-24` với `149,916.58 BRL`, `1,147` đơn và `1,345` item.
+
+---
+
+## 4. Phân tích phân phối và ngoại lai (Phần D)
+
+- **Độ lệch (`Skewness`):** **`2.2391`** (lệch phải mạnh).
+- **Độ nhọn dư (`Excess Kurtosis`):** **`19.3764`** (đuôi nặng do đỉnh khuyến mãi lớn).
+- **Hệ số biến thiên (`CV`):** **`55.19%`** (mức biến động đáng kể trên toàn chuỗi).
+- **Đối chiếu 6 ngày vượt ngưỡng trên IQR (`> 52,387.01 BRL`):**
+  - `2017-11-24`: `149,916.58 BRL` | `1,147` đơn | `1,345` item (`111.46 BRL/item`)
+  - `2017-11-25`: `59,928.51 BRL` | `487` đơn | `569` item (`105.32 BRL/item`)
+  - `2018-05-16`: `55,562.13 BRL` | `351` đơn | `400` item (`138.91 BRL/item`)
+  - `2018-08-06`: `53,475.41 BRL` | `363` đơn | `421` item (`127.02 BRL/item`)
+  - `2018-05-07`: `52,726.03 BRL` | `363` đơn | `409` item (`128.91 BRL/item`)
+  - `2018-05-14`: `52,633.10 BRL` | `355` đơn | `404` item (`130.28 BRL/item`)
+  - **Nhận định:** Giá trung bình mỗi item (`105.32`–`138.91 BRL`) hoàn toàn bình thường; các ngày này tăng cao do lượng đơn hàng tăng thực tế, không phải lỗi dữ liệu, do đó được giữ nguyên toàn bộ.
+
+![Phân phối Histogram, KDE và Boxplot daily_delivered_revenue](eda/04_distribution_outliers.png)
+
+---
+
+## 5. Phân tích tự tương quan — ACF, PACF và Ljung-Box (Phần E)
+
+| Độ trễ (`lag`) | `ACF` | `PACF` | Ý nghĩa quan sát |
+| :---: | ---: | ---: | :--- |
+| `1` | `0.7443` | `0.7443` | Tự tương quan bậc 1 rất mạnh (quán tính ngắn hạn + xu hướng) |
+| `2` | `0.6260` | `0.1615` | Tiếp tục dương |
+| `3` | `0.6046` | `0.2157` | Tiếp tục dương |
+| `6` | `0.6012` | `0.2239` | Trước chu kỳ tuần |
+| `7` | `0.6388` | `0.1799` | **Đỉnh cục bộ chu kỳ 7 ngày** (cao hơn `lag 6` và `lag 8 = 0.5739`) |
+| `14` | `0.5195` | `0.1086` | Đỉnh chu kỳ 2 tuần |
+| `21` | `0.4520` | `0.1077` | Đỉnh chu kỳ 3 tuần |
+| `28` | `0.4038` | `0.0532` | Chu kỳ 4 tuần |
+| `42 / 49 / 56` | `0.4649 / 0.4645 / 0.4264` | — | Duy trì đỉnh bội số 7 đến tuần thứ 8 |
+
+- **Kiểm định Ljung-Box** (kiểm định giả thuyết $H_0$: chuỗi là nhiễu trắng không có tự tương quan tổng thể):
+  - `lag = 7`: `lb_stat = 1,655.13`, `p-value = 0.0` (`< 0.0001`)
+  - `lag = 14`: `lb_stat = 2,695.62`, `p-value = 0.0` (`< 0.0001`)
+  - `lag = 28`: `lb_stat = 3,958.45`, `p-value = 0.0` (`< 0.0001`)
+- **Giải thích:** Chuỗi có mức phụ thuộc mạnh vào doanh thu các ngày liền trước và mang dấu ấn chu kỳ 7 ngày rất rõ (phản ánh hành vi mua sắm đầu tuần cao, cuối tuần thấp). Độ suy giảm chậm của ACF qua nhiều lag cũng phản ánh sự hiện diện của xu hướng tăng dài hạn.
+
+![Biểu đồ ACF và PACF của daily_delivered_revenue](eda/05_acf_pacf.png)
+
+---
+
+## 6. Kiểm tra tính dừng — Augmented Dickey-Fuller (Phần F)
+
+Kiểm định giả thuyết $H_0$: chuỗi có nghiệm đơn vị (không dừng), ở mức ý nghĩa $\alpha = 5\%$:
+
+| Chuỗi kiểm định | Tham số `regression` | `ADF_statistic` | `p-value` | `lags_used` | `nobs` | Critical Values (`1%` / `5%` / `10%`) | Kết luận ($\alpha = 5\%$) |
+| :--- | :---: | ---: | ---: | ---: | ---: | :---: | :--- |
+| Chuỗi gốc (constant) | `c` | `-3.0275` | `3.2405e-02` | 15 | 578 | `-3.4417` / `-2.8666` / `-2.5694` | Bác bỏ $H_0$ ở 5% (không bác bỏ ở 1%) |
+| Chuỗi gốc (constant + trend) | `ct` | `-5.2413` | `7.3136e-05` | 15 | 578 | `-3.9745` / `-3.4181` / `-3.1315` | Bác bỏ $H_0$ mạnh (trend-stationary) |
+| Sai phân bậc 1 (`diff_1`) | `c` | `-8.0910` | `1.3783e-12` | 19 | 573 | `-3.4418` / `-2.8666` / `-2.5695` | Bác bỏ $H_0$ rất mạnh (dừng) |
+
+- **Giải thích & Lưu ý:** Kết quả `ADF(ct)` cho $p = 7.31 \times 10^{-5}$ cho thấy chuỗi phù hợp mô tả *trend-stationary* (dừng quanh xu hướng tất định) hơn là bước ngẫu nhiên thuần túy; tuy nhiên ADF có độ nhạy khi chuỗi thay đổi chế độ tăng trưởng (tăng nhanh năm 2017, đi ngang năm 2018) và có đỉnh Black Friday. Các mô hình ML (Ridge, Random Forest, XGBoost) không bắt buộc chuỗi phải dừng hoàn toàn, nhưng cần đặc trưng hóa tốt mức nền gần đây để thích ứng thay đổi mức độ theo thời gian.
+
+---
+
+## 7. Kiểm tra độ nhạy phạm vi thời gian: Phương án A vs Phương án B (Phần G)
+
+So sánh tập chính thức **A (`2017-01-05`–`2018-08-21`)** với tập mở rộng phân tích phụ **B (`2017-01-05`–`2018-08-29`, gồm thêm 681 đơn `delivered`)** trong [sensitivity_A_vs_B.csv](eda/sensitivity_A_vs_B.csv):
+
+| Chỉ số so sánh | Phương án A (`..08-21`) | Phương án B (`..08-29`) | Chênh lệch / Nhận xét |
+| :--- | ---: | ---: | :--- |
+| Số ngày | `594` | `602` | `+8` ngày |
+| Tổng doanh thu (`BRL`) | `13,105,072.33` | `13,181,027.13` | `+75,954.80 BRL` (`+0.58%`) |
+| Mean (`BRL`) | `22,062.41` | `21,895.39` | `-167.02 BRL` |
+| Median (`BRL`) | `20,493.47` | `20,314.26` | `-179.21 BRL` |
+| Std (`BRL`) / CV (%) | `12,176.84` / `55.19%` | `12,200.77` / `55.72%` | Tăng nhẹ độ phân tán |
+| **Trung bình 7 ngày cuối (`BRL`)** | **`31,619.34`** | **`7,958.22`** | **Giảm `-74.83%`** do sụt giảm cuối kỳ |
+| **Doanh thu ngày cuối (`BRL`)** | **`26,274.06`** | **`1,546.04`** | Rơi xuống đáy thấp bất thường |
+| `ACF(1)` / `ACF(7)` / `ACF(14)` / `ACF(28)` | `0.7443` / `0.6388` / `0.5195` / `0.4038` | `0.7459` / `0.6221` / `0.4936` / `0.3821` | Tự tương quan chu kỳ 7, 14, 28 suy yếu |
+
+![So sánh phần đuôi chuỗi doanh thu giữa Phương án A và B](eda/06_sensitivity_tail_A_vs_B.png)
+
+- **Nhận xét khách quan:** Các đơn hàng từ `2018-08-22` đến `2018-08-29` là giao dịch thật chứ không phải dữ liệu sai; tuy nhiên, đà lao dốc liên tục xuống `1,546.04 BRL` (và `0` đơn `delivered` từ `2018-08-30` trở đi) phản ánh quá trình **dừng thu thập / right-censoring ở cuối bản trích xuất**. Vì thế, giữ **Phương án A** (`2017-01-05` đến `2018-08-21`) có cơ sở vững chắc để tránh việc đánh giá sai năng lực dự báo 14 ngày cuối kỳ trên một đoạn sụt giảm nhân tạo. Giới hạn của quyết định này là bỏ ra `75,954.80 BRL` (`0.58%` tổng doanh thu 2017–2018) ở 8 ngày cuối.
+
+---
+
+## 8. Tổng kết và định hướng Task 05
+
+1. **Tổng hợp các tín hiệu chính:** Chuỗi có xu hướng tăng trưởng mạnh trong 2017 và đi ngang ở nền cao năm 2018; có tính chu kỳ tuần rõ rệt (đầu tuần cao hơn cuối tuần, đỉnh ACF tại bội số 7); phân phối lệch phải (`skew = 2.24`, `CV = 55.19%`) với 6 đỉnh hợp lệ theo IQR (nổi bật là Black Friday `2017-11-24`).
+2. **Định hướng Feature Engineering (Task 05 — chưa tạo trong Task 04):**
+   - *Calendar features:* `day_of_week`, `is_weekend`, `day_of_month`, `month`, `week_of_year`, mã hóa chu kỳ `sin`/`cos`.
+   - *Lag features:* `lag_1`, `lag_2`, `lag_3`, `lag_7`, `lag_14`, `lag_21`, `lag_28` (đảm bảo không rò rỉ dữ liệu trong dự báo đa bước 14 ngày).
+   - *Rolling statistics (chỉ tính trên giá trị quá khứ trước mốc dự báo):* `rolling_mean_7`, `rolling_std_7`, `rolling_mean_14`, `rolling_mean_28`, `rolling_median_7`.
+   - *Thử nghiệm biến đổi mục tiêu:* Có cơ sở để **thử nghiệm đối chiếu** `log1p(y)` hoặc sai phân trên tập validation ở các task sau nhằm xử lý độ lệch phải và phương sai thay đổi theo quy mô, luôn quy đổi về đơn vị `BRL` để so sánh công bằng trên `MAE`, `RMSE`, `sMAPE`.
+3. **Giới hạn cần lưu ý:** Độ dài ~19,5 tháng chỉ có 1 mùa Black Friday; nhãn `delivered` có tính hồi cứu; thiếu biến ngoại sinh về chiến dịch khuyến mãi.
