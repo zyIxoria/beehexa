@@ -1,19 +1,42 @@
 {
-  "project_name": "Olist Revenue Forecasting",
-  "dataset_name": "Brazilian E-Commerce Public Dataset by Olist",
-  "dataset_source": "https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce",
+  "project_name": "E-Commerce Revenue Forecasting (Synthetic Dataset)",
+  "research_topic": "Nghiên cứu và ứng dụng các mô hình học máy trong dự báo doanh thu thương mại điện tử.",
+  "dataset_name": "Synthetic E-Commerce Transaction Dataset (NovaCommerce Simulation)",
+  "dataset_type": "Synthetic",
+  "dataset_source": "Synthetic data generated for research (AI-assisted specification, reproducible Python simulation)",
   "frequency": "D",
   "forecast_horizon": 14,
   "target_column": "daily_delivered_revenue",
-  "date_column": "order_purchase_timestamp",
+  "date_column": "order_date",
   "status_column": "order_status",
   "valid_order_status": [
     "delivered"
   ],
-  "price_column": "price",
-  "currency": "BRL",
-  "analysis_start_date": "2017-01-05",
-  "analysis_end_date": "2018-08-21",
+  "currency": "VND",
+  "target": {
+    "column": "daily_delivered_revenue",
+    "date_column": "order_date",
+    "aggregation": "sum",
+    "filters": {
+      "order_status_column": "order_status",
+      "order_status_value": "delivered",
+      "payment_status_column": "payment_status",
+      "payment_status_value": "paid"
+    },
+    "revenue_formula": "quantity * unit_price - discount_amount",
+    "include_shipping_fee": false,
+    "currency": "VND",
+    "retrospective": true
+  },
+  "analysis_start_date": "2023-01-01",
+  "analysis_end_date": "2024-12-31",
+  "random_seed": 42,
+  "data_paths": {
+    "raw_dir": "data/synthetic/raw",
+    "processed_dir": "data/synthetic/processed",
+    "features_dir": "data/synthetic/features",
+    "models_dir": "models/synthetic"
+  },
   "evaluation_metrics": [
     "MAE",
     "RMSE",
@@ -25,5 +48,21 @@
     "Ridge Regression",
     "Random Forest Regressor",
     "XGBoost Regressor"
-  ]
+  ],
+  "simulation_assumptions": {
+    "business_name": "NovaCommerce (Simulated)",
+    "n_products": 120,
+    "n_categories": 6,
+    "target_orders_per_day_start": 150,
+    "target_orders_per_day_end": 235,
+    "revenue_value_type": "int64",
+    "unit_price_rounding_vnd": 1000,
+    "discount_rounding_vnd": 1000,
+    "expected_status_rates": {
+      "delivered": 0.935,
+      "canceled": 0.045,
+      "shipped": 0.012,
+      "processing": 0.008
+    }
+  }
 }
