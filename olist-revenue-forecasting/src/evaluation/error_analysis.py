@@ -15,6 +15,8 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 from sklearn.inspection import permutation_importance
+from sklearn.metrics import mean_absolute_error
+from statsmodels.tsa.stattools import acf
 
 from src.evaluation.metrics import compute_forecast_metrics
 from src.features.build_features import get_purged_train_mask
@@ -466,6 +468,113 @@ def extract_xgb_feature_importance(
     return df
 
 
+def extract_all_models_permutation_importance(
+    supervised_df: pd.DataFrame,
+    feature_meta: dict[str, Any],
+    model_configs: dict[str, Any],
+    val_first_origin: str,
+    val_last_origin: str,
+    n_repeats: int = 15,
+    random_state: int = 42,
+) -> pd.DataFrame:
+    """Compute unified MAE-based Validation permutation importance for Ridge, RF, and XGBoost.
+
+    Each model (including Ridge's Pipeline StandardScaler) is fit strictly on purged
+    pre-Validation data (`origin <= val_first_origin - horizon`) and evaluated on the
+    exact same daily Validation origins `[val_first_origin, val_last_origin]`, never
+    touching Test data. Reflects fixed-model sensitivity on 2024 origins (Option A)
+    rather than causal effect or 26-fold expanding stability.
+    """
+    feat_cols = feature_meta["feature_columns"]
+    target_cols = feature_meta["target_columns"]
+    group_map = _build_feature_to_group_map(feature_meta)
+    horizon = int(feature_meta.get("horizon", 14))
+
+    origins = pd.to_datetime(supervised_df["forecast_origin"])
+    pre_val_mask = get_purged_train_mask(origins, eval_origin=val_first_origin, horizon=horizon)
+    val_eval_mask = (origins >= pd.Timestamp(val_first_origin)) & (origins <= pd.Timestamp(val_last_origin))
+
+    X_train = supervised_df.loc[pre_val_mask, feat_cols].to_numpy(dtype=float)
+    Y_train = supervised_df.loc[pre_val_mask, target_cols].to_numpy(dtype=float)
+    X_val = supervised_df.loc[val_eval_mask, feat_cols].to_numpy(dtype=float)
+    Y_val = supervised_df.loc[val_eval_mask, target_cols].to_numpy(dtype=float)
+
+    rows: list[dict[str, Any]] = []
+    for model_name in ML_MODELS:
+        est = build_estimator(model_name, model_configs[model_name]["params"])
+        est.fit(X_train, Y_train)
+        base_pred = est.predict(X_val)
+        baseline_mae = float(mean_absolute_error(Y_val, base_pred))
+
+        perm = permutation_importance(
+            est,
+            X_val,
+            Y_val,
+            scoring="neg_mean_absolute_error",
+            n_repeats=n_repeats,
+            random_state=random_state,
+        )
+        perm_mean = np.asarray(perm.importances_mean, dtype=float)
+        perm_std = np.asarray(perm.importances_std, dtype=float)
+
+        order = np.argsort(-perm_mean, kind="mergesort")
+        ranks = np.empty(len(feat_cols), dtype=int)
+        ranks[order] = np.arange(1, len(feat_cols) + 1)
+
+        for j, feat in enumerate(feat_cols):
+            imp_mae = float(perm_mean[j])
+            rows.append(
+                {
+                    "model": model_name,
+                    "feature": feat,
+                    "feature_group": group_map[feat],
+                    "baseline_mae_VND": baseline_mae,
+                    "permuted_mae_mean_VND": baseline_mae + imp_mae,
+                    "val_perm_importance_mae": imp_mae,
+                    "val_perm_importance_std": float(perm_std[j]),
+                    "n_repeats": int(n_repeats),
+                    "rank": int(ranks[j]),
+                }
+            )
+
+    return pd.DataFrame(rows).sort_values(["model", "rank"]).reset_index(drop=True)
+
+
+def compute_test_residual_acf(
+    enriched_test: pd.DataFrame,
+    models: tuple[str, ...] = ("XGBoost Regressor", "Ridge Regression"),
+    horizon: int = 1,
+    max_lag: int = 8,
+) -> pd.DataFrame:
+    """Compute residual ACF on fixed-horizon origin-ordered Test series (no cross-origin mixing)."""
+    rows: list[dict[str, Any]] = []
+    for model_name in models:
+        sub = (
+            enriched_test[(enriched_test["model_name"] == model_name) & (enriched_test["horizon"] == horizon)]
+            .sort_values("forecast_origin")
+            .reset_index(drop=True)
+        )
+        residuals = sub["signed_error"].to_numpy(dtype=float)
+        n_obs = len(residuals)
+        if n_obs <= max_lag:
+            raise ValueError(f"Not enough origin observations ({n_obs}) for max_lag={max_lag}")
+        acf_vals = acf(residuals, nlags=max_lag, fft=False)
+        ci_bound = float(1.96 / np.sqrt(n_obs))
+        for lag in range(1, max_lag + 1):
+            rows.append(
+                {
+                    "model_name": model_name,
+                    "horizon": int(horizon),
+                    "n_origins": int(n_obs),
+                    "lag_origin_steps": int(lag),
+                    "lag_calendar_days": int(lag * 14),
+                    "residual_acf": float(acf_vals[lag]),
+                    "bartlett_95ci_bound": ci_bound,
+                }
+            )
+    return pd.DataFrame(rows)
+
+
 def summarize_importance_by_group(
     ridge_df: pd.DataFrame,
     rf_df: pd.DataFrame,
@@ -570,6 +679,21 @@ def _window_cluster_bootstrap_diff(
         idx = rng.integers(0, n_units, size=n_units)
         boot_means[b] = float(np.mean(unit_diff[idx]))
     return float(np.quantile(boot_means, 0.025)), float(np.quantile(boot_means, 0.975))
+
+
+def _holm_bonferroni(p_values: np.ndarray) -> np.ndarray:
+    """Apply Holm-Bonferroni step-down multiplicity correction within one hypothesis family."""
+    p = np.asarray(p_values, dtype=float)
+    m = len(p)
+    if m == 0:
+        return p.copy()
+    order = np.argsort(p, kind="mergesort")
+    sorted_p = p[order]
+    adj = np.minimum(1.0, sorted_p * np.arange(m, 0, -1))
+    adj = np.maximum.accumulate(adj)
+    out = np.empty(m, dtype=float)
+    out[order] = adj
+    return out
 
 
 def compute_baseline_improvement_and_tests(
@@ -687,7 +811,18 @@ def compute_baseline_improvement_and_tests(
             }
         )
 
-    return pd.DataFrame(rows)
+    out_df = pd.DataFrame(rows)
+    family_map = {
+        "Validation": "Validation_vs_Baselines",
+        "Test": "Test_vs_Baselines",
+        "Test_Pairwise_ML": "Test_Pairwise_ML",
+    }
+    out_df["holm_family"] = out_df["split"].map(family_map)
+    out_df["unit_wilcoxon_p_holm"] = np.nan
+    for fam_name, idx in out_df.groupby("holm_family").groups.items():
+        p_raw = out_df.loc[idx, "unit_wilcoxon_p"].to_numpy(dtype=float)
+        out_df.loc[idx, "unit_wilcoxon_p_holm"] = _holm_bonferroni(p_raw)
+    return out_df
 
 
 def compute_window_stability_summary(

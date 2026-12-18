@@ -15,8 +15,10 @@ from src.evaluation.error_analysis import (
     compute_baseline_improvement_and_tests,
     compute_error_by_group,
     compute_test_error_summary,
+    compute_test_residual_acf,
     compute_window_stability_summary,
     enrich_predictions,
+    extract_all_models_permutation_importance,
     extract_rf_feature_importance,
     extract_ridge_coefficients_by_horizon,
     extract_xgb_feature_importance,
@@ -161,7 +163,12 @@ class TestTask07ModelAnalysis(unittest.TestCase):
         self.assertEqual(len(imp), 15)  # 6 val + 6 test + 3 pairwise ML
         self.assertIn("cluster_boot_95ci_low_VND", imp.columns)
         self.assertIn("cluster_boot_95ci_high_VND", imp.columns)
+        self.assertIn("holm_family", imp.columns)
+        self.assertIn("unit_wilcoxon_p_holm", imp.columns)
         self.assertFalse(imp["cluster_boot_95ci_low_VND"].isna().any())
+        self.assertFalse(imp["unit_wilcoxon_p_holm"].isna().any())
+        self.assertTrue((imp["unit_wilcoxon_p_holm"] >= imp["unit_wilcoxon_p"] - 1e-12).all())
+        self.assertTrue((imp["unit_wilcoxon_p_holm"] <= 1.0 + 1e-12).all())
         stab = compute_window_stability_summary(
             self.artifacts["val_summary"],
             self.artifacts["test_summary"],
@@ -172,6 +179,59 @@ class TestTask07ModelAnalysis(unittest.TestCase):
         xgb_row = stab[stab["model_name"] == "XGBoost Regressor"].iloc[0]
         self.assertEqual(int(xgb_row["val_rank"]), 1)
         self.assertEqual(int(xgb_row["test_rank"]), 1)
+
+    def test_unified_permutation_importance_three_models_and_residual_acf(self) -> None:
+        perm_df = extract_all_models_permutation_importance(
+            self.artifacts["supervised_df"],
+            self.artifacts["feature_metadata"],
+            self.artifacts["model_configurations"],
+            val_first_origin=self.val_first_origin,
+            val_last_origin=self.val_last_origin,
+            n_repeats=15,
+            random_state=42,
+        )
+        expected_cols = {
+            "model",
+            "feature",
+            "baseline_mae_VND",
+            "permuted_mae_mean_VND",
+            "val_perm_importance_mae",
+            "val_perm_importance_std",
+            "n_repeats",
+        }
+        self.assertTrue(expected_cols.issubset(set(perm_df.columns)))
+        self.assertEqual(len(perm_df), 3 * 47)
+        self.assertEqual(
+            set(perm_df["model"].unique()),
+            {"Ridge Regression", "Random Forest Regressor", "XGBoost Regressor"},
+        )
+        self.assertTrue((perm_df["n_repeats"] == 15).all())
+        self.assertFalse(perm_df[list(expected_cols)].isna().any().any())
+        np.testing.assert_allclose(
+            perm_df["permuted_mae_mean_VND"],
+            perm_df["baseline_mae_VND"] + perm_df["val_perm_importance_mae"],
+            rtol=0,
+            atol=1e-4,
+        )
+
+        # Verify RF unified permutation matches existing RF helper identically
+        rf_single = extract_rf_feature_importance(
+            self.fitted["Random Forest Regressor"],
+            self.artifacts["feature_metadata"],
+            supervised_df=self.artifacts["supervised_df"],
+            model_configs=self.artifacts["model_configurations"],
+            val_first_origin=self.val_first_origin,
+            val_last_origin=self.val_last_origin,
+        )[["feature", "val_perm_importance_mae"]].rename(columns={"val_perm_importance_mae": "single_mae"})
+        rf_uni = perm_df[perm_df["model"] == "Random Forest Regressor"][["feature", "val_perm_importance_mae"]]
+        merged_rf = rf_single.merge(rf_uni, on="feature")
+        np.testing.assert_allclose(merged_rf["single_mae"], merged_rf["val_perm_importance_mae"], rtol=0, atol=1e-6)
+
+        acf_df = compute_test_residual_acf(self.enriched_test, models=("XGBoost Regressor", "Ridge Regression"), horizon=1, max_lag=8)
+        self.assertEqual(len(acf_df), 2 * 8)
+        self.assertTrue((acf_df["n_origins"] == 26).all())
+        self.assertTrue((acf_df["lag_calendar_days"] == acf_df["lag_origin_steps"] * 14).all())
+        self.assertTrue((acf_df["residual_acf"].abs() <= 1.0).all())
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 
 **Đề tài:** Nghiên cứu và ứng dụng các mô hình học máy trong dự báo doanh thu thương mại điện tử  
 **Tập huấn luyện tái khớp kiểm tra nội tại:** Tập tiền Test tuân thủ purged embargo (`2021-01-28` đến `2024-12-18`, $n = 1,421$ mẫu trước Test `2025-01-02`, dùng nguyên siêu tham số đóng băng trong `model_configurations.json`).  
-**Nguồn số liệu:** `results/model_analysis/{ridge_coefficients_by_horizon,random_forest_feature_importance,xgboost_feature_importance}.csv` và `reports/model_analysis/07..10_*.png`.
+**Nguồn số liệu:** `results/model_analysis/{ridge_coefficients_by_horizon,random_forest_feature_importance,xgboost_feature_importance,permutation_importance_comparison}.csv` và `reports/model_analysis/{07..10,13}_*.png`.
 
 ---
 
@@ -41,5 +41,21 @@
   1. `revenue_roll_mean_28` (**17.36%** toàn cục, lên tới **22.40%** ở `h=7`).
   2. `revenue_roll_mean_14` (**7.84%**, đóng vai trò chủ lực ở `h=1` với **17.16%**).
   3. `time_idx` (`6.01%`), `revenue_roll_mean_7` (`5.15%`, mạnh ở `h=1`: `11.05%`), `revenue_roll_min_28` (`4.57%`), `origin_week_of_year` (`4.10%`), `origin_day_of_week_cos` (`3.92%`), `origin_day_of_week` (`3.58%`).
+
+---
+
+## 3. Permutation Importance Thống nhất trên Validation 2024 (Task 08 — 3 Họ Mô hình)
+
+Để khắc phục khác biệt thang đo giữa `|coef|` (Ridge), `impurity` (RF) và `gain` (XGBoost), hàm `extract_all_models_permutation_importance()` huấn luyện **một lần cố định** cả 3 mô hình trên tập tiền Validation (`origin <= 2023-12-20`, với `Ridge` dùng `Pipeline(StandardScaler, Ridge)` chỉ fit `StandardScaler` trên tập train) và đo mức tăng `MAE` trên **cùng tập gốc ngày Validation 2024** (`n_repeats = 15`, `random_state = 42`, không chạm Test 2025; nguồn [permutation_importance_comparison.csv](file:///D:/Filehoc/beehexa/olist-revenue-forecasting/results/model_analysis/permutation_importance_comparison.csv) và biểu đồ [13_permutation_importance_all_models.png](file:///D:/Filehoc/beehexa/olist-revenue-forecasting/reports/model_analysis/13_permutation_importance_all_models.png)):
+
+| Mô hình (Baseline Val MAE cố định) | Top #1 (MAE Increase) | Top #2 | Top #3 | Top `rolling_features` | `time_idx` |
+|---|---|---|---|---|---|
+| **Ridge Regression** (`60.59M`) | `origin_is_weekend` (`+6.23M ± 0.26M`) | `origin_day_of_week_sin` (`+5.12M ± 0.31M`) | `revenue_roll_std_28` (`+3.24M ± 0.40M`) | `roll_std_28` (`+3.24M`), `roll_cv_28` (`+2.44M`), `roll_mean_28` (`+2.25M`) | `+0.03M` (#43) |
+| **Random Forest** (`65.41M`) | `origin_day_of_week_sin` (`+1.41M ± 0.10M`) | `origin_day_of_week_cos` (`+1.21M ± 0.08M`) | `origin_week_of_year` (`+1.16M ± 0.10M`) | `roll_mean_7` (`+0.16M`, #10) | `0.00M` (#36) |
+| **XGBoost** (`62.28M`) | `origin_day_of_week` (`+3.38M ± 0.10M`) | `origin_week_of_year` (`+2.40M ± 0.14M`) | `origin_day_of_week_sin` (`+1.82M ± 0.13M`) | `roll_mean_28` (`+0.29M`, #7) | `0.00M` (#34) |
+
+**Diễn giải bổ sung từ Permutation Importance thống nhất:**
+1. **Hiệu ứng cộng tuyến của nhóm `rolling_features`:** Khi chỉ hoán đổi **từng đặc trưng riêng lẻ**, các biến lịch không thay thế được nhau (`origin_day_of_week`, `origin_is_weekend`, `sin/cos`, `origin_week_of_year`) tạo ra suy giảm MAE lớn nhất ở cả 3 mô hình (`XGBoost` lên tới `+3.38M`, `Ridge` lên tới `+6.23M`), trong khi `revenue_roll_mean_28` giảm nhẹ hơn (`+0.29M` ở XGBoost) do các biến tương quan cao như `roll_mean_14`, `roll_mean_7` và `lag_1` giữ lại phần lớn thông tin mức nền trong mô hình cây.
+2. **Phạm vi mô hình cố định (Option A):** `time_idx` có permutation importance `0.00M` trên cả `XGBoost` và `RF` vì mọi gốc Validation 2024 nằm vượt ngưỡng trần `time_idx` của tập trước 2024 (bão hòa lá cuối), và nhỏ (`+0.03M`) ở `Ridge` do sai số dịch tịnh tiến không đổi thứ tự dự báo giữa các ngày nhiều bằng thứ/tuần. Kết quả này **không** phản ánh độ ổn định trên `26` expanding folds và **không** mang nghĩa quan hệ nhân quả.
 
 *(Lưu ý: Hệ số hồi quy và feature importance chỉ mô tả cơ chế dự báo điều kiện trong không gian đặc trưng lịch sử, không phải quan hệ nhân quả.)*

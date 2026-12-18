@@ -71,7 +71,7 @@ olist-revenue-forecasting/
 │   └── forecasting/                    # recursive.py
 ├── results/
 │   ├── model_evaluation/               # Predictions, metrics, grid search & model configs (V2)
-│   └── model_analysis/                 # 10 bảng phân tích lỗi, importance & thống kê (V2)
+│   └── model_analysis/                 # 11 bảng phân tích lỗi, permutation importance & thống kê (V2)
 ├── reports/                            # Báo cáo nghiên cứu, biểu đồ trực quan & final_independent_audit.md
 ├── tests/                              # 5 test modules (37 unit & leakage tests)
 ├── config.json                         # Cấu hình NovaCommerce V2 (active)
