@@ -1,157 +1,90 @@
-# E-Commerce Revenue Forecasting Using Machine Learning (Synthetic Dataset)
+# E-Commerce Revenue Forecasting Using Machine Learning (NovaCommerce V2)
 
 ## 1. Giới thiệu nghiên cứu
 
-Dự án triển khai quy trình nghiên cứu khoa học dữ liệu và học máy cho đề tài:
+Dự án triển khai quy trình khoa học dữ liệu và học máy hoàn chỉnh cho đề tài:
 
 > **"Nghiên cứu và ứng dụng các mô hình học máy trong dự báo doanh thu thương mại điện tử."**
 
-- **Bài toán:** Dự báo chuỗi thời gian theo ngày (Daily Time Series Forecasting), chuyển hóa thành bài toán học có giám sát (Supervised Regression) trên dữ liệu giao dịch dạng bảng.
-- **Mục tiêu dự báo:** Dự báo doanh thu hàng hóa giao thành công và đã thanh toán (`daily_delivered_revenue`) cho **14 ngày liên tiếp** (`forecast_horizon = 14`, tần suất `D`).
-- **Đơn vị tiền tệ:** Việt Nam Đồng (`VND`, lưu trữ ở kiểu số nguyên `int64`).
-- **Khoảng thời gian mô phỏng:** `2023-01-01` đến `2024-12-31` (`731` ngày liên tục).
+- **Bài toán:** Dự báo chuỗi thời gian theo ngày (Daily Time Series Forecasting) theo chiến lược **Direct Multi-Output Forecasting** cho **`14` ngày liên tiếp** (`forecast_horizon = 14`, tần suất `D`).
+- **Bộ dữ liệu duy nhất:** **NovaCommerce V2 (Synthetic Dataset)** — dữ liệu thương mại điện tử Việt Nam giả định trong **5 năm liên tục (`2021-01-01` đến `2025-12-31`, `1,826` ngày)**, đơn vị `VND` (`int64`), tái lập bằng `random_seed = 42`.
+- **Tuyên bố minh bạch:** Toàn bộ dữ liệu là **dữ liệu mô phỏng** thiết kế với sự hỗ trợ của AI và phát sinh bằng Python ([src/data/generate_synthetic_data.py](file:///D:/Filehoc/beehexa/olist-revenue-forecasting/src/data/generate_synthetic_data.py)), **không** phải dữ liệu giao dịch thực tế hay dữ liệu nội bộ của công ty Beehexa.
 
 ---
 
-## 2. Bối cảnh doanh nghiệp mô phỏng & Minh bạch dữ liệu
+## 2. Cơ chế Dữ liệu NovaCommerce V2 & Định nghĩa Target
 
-- **Doanh nghiệp giả định:** **NovaCommerce** — doanh nghiệp bán lẻ thương mại điện tử đa ngành hàng quy mô vừa hoạt động trên thị trường Việt Nam giả định.
-- **Tuyên bố minh bạch:** Toàn bộ dữ liệu trong dự án là **dữ liệu mô phỏng (Synthetic Dataset)** được thiết kế với sự hỗ trợ của AI và phát sinh hoàn toàn bằng mã Python (`numpy.random.default_rng(42)`) phục vụ nghiên cứu học thuật. Đây **không** phải dữ liệu giao dịch thực tế hay dữ liệu nội bộ của công ty Beehexa.
-- **Cơ chế phát sinh dữ liệu (`src/data/generate_synthetic_data.py`):** Dữ liệu giao dịch được mô phỏng từ cấp đơn hàng và từng dòng sản phẩm qua 7 thành phần tương tác:
-  1. Xu hướng tăng trưởng dài hạn dạng logistic bão hòa (`1.00x` → `1.52x`).
-  2. Chu kỳ ngày trong tuần (cao điểm Thứ Hai–Thứ Sáu, giảm nhẹ cuối tuần).
-  3. Biến động mùa vụ theo tháng và hiệu ứng đầu/giữa tháng.
-  4. Chiến dịch khuyến mãi định kỳ (ngày đôi, Flash Sale, `11-11`, Black Friday giả lập, `12-12`) và hiệu ứng hụt cầu sau khuyến mãi.
-  5. Nhiễu thị trường tự tương quan `AR(1)` kết hợp phân phối Negative Binomial (Gamma-Poisson).
-  6. Đột biến đơn hàng giá trị cao / mua sỉ ngẫu nhiên (`~1.5%` số ngày).
-  7. Hành vi hủy đơn và tính nhất quán trạng thái thanh toán (`delivered` ↔ `paid`, `canceled` ↔ `refunded`/`failed`, `shipped`/`processing` ↔ `paid`/`pending`).
-
-*(Chi tiết thiết kế xem tại [reports/synthetic_data_specification.md](reports/synthetic_data_specification.md).)*
-
----
-
-## 3. Cấu trúc dữ liệu & Định nghĩa Target
-
-### Các bảng dữ liệu chính
-- `data/synthetic/raw/synthetic_products.csv`: `120` SKU thuộc `6` ngành hàng (`electronics`, `fashion`, `home_living`, `beauty`, `sports`, `books_stationery`), đơn giá niêm yết `unit_price` (`int64`, bội số `1,000` VND).
-- `data/synthetic/raw/synthetic_orders.csv`: `153,702` đơn hàng (`order_id`, `order_date`, `order_status`, `payment_status`, `is_promo_period`). *(Lưu ý: `is_promo_period` chỉ dùng cho profiling/EDA nếu không thuộc tập feature chuẩn.)*
-- `data/synthetic/raw/synthetic_order_items.csv`: `237,262` dòng sản phẩm (`order_id`, `order_item_seq`, `product_id`, `category`, `quantity`, `unit_price`, `discount_amount`).
-- `data/synthetic/processed/daily_delivered_revenue.csv`: chuỗi thời gian `731` ngày liên tục (`date`, `daily_delivered_revenue`, `daily_order_count`, `daily_item_count`).
-- `data/synthetic/features/supervised_features.csv`: tập đặc trưng học có giám sát (sẽ được xây dựng ở Task 05).
+### Quy mô dữ liệu đã kiểm định
+- `data/synthetic/raw/synthetic_products.csv`: `120` SKU thuộc `6` ngành hàng.
+- `data/synthetic/raw/synthetic_orders.csv`: `349,574` đơn hàng (`delivered`: `325,316`, `canceled`: `17,168`, `shipped`: `4,282`, `processing`: `2,808`).
+- `data/synthetic/raw/synthetic_order_items.csv`: `566,239` dòng sản phẩm.
+- `data/synthetic/processed/daily_delivered_revenue.csv`: `1,826` ngày liên tục, tổng doanh thu `436,376,558,000 VND` (`436,376.56M VND`), trung bình `238.98M VND/ngày`, CV `39.88%`, `0` ngày doanh thu bằng `0`.
+- `data/synthetic/features/supervised_features.csv`: **`1,785` mẫu × `62` cột** (`47` đặc trưng, `14` cột mục tiêu `target_horizon_01..14`, `forecast_origin` từ `2021-01-28` đến `2025-12-17`).
 
 ### Định nghĩa biến mục tiêu (`daily_delivered_revenue`)
 
 $$\text{daily\_delivered\_revenue}[d] = \sum_{i \in \text{ValidItems}(d)} \big(\text{quantity}_i \times \text{unit\_price}_i - \text{discount\_amount}_i\big)$$
 
-trong đó $\text{ValidItems}(d)$ là tập các dòng sản phẩm thuộc những đơn hàng đặt vào ngày `order_date` $= d$ thỏa mãn **đồng thời**:
-- `order_status == "delivered"`
-- `payment_status == "paid"`
-
-**Giới hạn diễn giải:**
-- Không cộng phí vận chuyển hay các khoản ngoài giá trị hàng hóa.
-- Đây là **chỉ tiêu hàng hóa mô phỏng được xác định hồi cứu theo ngày đặt đơn**, **không** phải doanh thu kế toán ghi nhận theo chuẩn mực tài chính và trạng thái giao hàng/thanh toán hoàn tất không nhất thiết quan sát được ngay tại thời điểm đặt hàng.
+Chỉ tổng hợp các đơn hàng thỏa mãn đồng thời `order_status == "delivered"` và `payment_status == "paid"`, gán hồi cứu theo `order_date`, **không** bao gồm phí vận chuyển và **không** phải doanh thu kế toán ghi nhận tại thời điểm đặt đơn.
 
 ---
 
-## 4. Pipeline nghiên cứu, Mô hình & Đánh giá
+## 3. Phân tách Thời gian & Kết quả Thực nghiệm Chính (V2)
 
-- **Chống rò rỉ dữ liệu & Dự báo đa bước:** Sử dụng chiến lược **Recursive One-step-ahead Forecasting** (`14` ngày); mọi lag features và rolling features đều dùng dữ liệu từ ngày $d-1$ trở về trước (`shift(1)`), tuyệt đối không dùng giá trị mục tiêu tương lai hoặc cờ khuyến mãi chưa biết tại forecast origin.
-- **Chiến lược chia dữ liệu theo thời gian (sau 28 ngày warm-up `2023-01-01` → `2023-01-28`):**
-  - **Training:** `2023-01-29` → `2024-08-13` (`563` ngày)
-  - **Validation:** `2024-08-14` → `2024-10-22` (`70` ngày, `5` expanding folds × `14` ngày)
-  - **Final Test Holdout:** `2024-10-23` → `2024-12-31` (`70` ngày, giữ độc lập cho Task 07)
-- **Các mô hình dự kiến so sánh:**
-  1. `Naive Forecast` (baseline)
-  2. `Seasonal Naive Forecast` (chu kỳ 7 ngày baseline)
-  3. `Ridge Regression`
-  4. `Random Forest Regressor`
-  5. `XGBoost Regressor`
-- **Chỉ số đánh giá (Metrics):** `MAE` (VND), `RMSE` (VND), và `sMAPE` (%).
+*(Quy ước trình bày báo cáo: mọi giá trị sai số VND hiển thị theo đơn vị **triệu VND (`M`)** làm tròn 2 chữ số thập phân và tỷ lệ `%` làm tròn 2 chữ số thập phân; các tệp CSV trong `results/` lưu toàn bộ độ chính xác gốc.)*
+
+- **Warm-up 28 ngày:** `2021-01-01` → `2021-01-28`.
+- **Training ban đầu (Fold 1, purged 14 ngày):** `2021-01-28` → `2023-12-20` (`1,057` mẫu).
+- **Validation (`26` Expanding Folds × `14` ngày):** `2024-01-04` → `2025-01-01` (`364` ngày trọn năm 2024).
+- **Test Holdout (`26` Rolling-Origin Windows × `14` ngày):** `2025-01-02` → `2025-12-31` (`364` ngày trọn năm 2025).
+
+| Mô hình | Val MAE (M VND) | Test MAE (M VND) | Test RMSE (M VND) | Test MAPE (%) | Test sMAPE (%) |
+|---|---:|---:|---:|---:|---:|
+| **XGBoost Regressor** | **57.13M** | **68.33M** | **93.03M** | **22.99%** | **21.75%** |
+| **Ridge Regression** | 59.48M | 71.65M | 98.11M | 24.00% | 22.77% |
+| **Random Forest Regressor** | 57.82M | 72.39M | 97.33M | 23.94% | 23.05% |
+| Seasonal Naive Forecast | 75.37M | 96.34M | 130.75M | 34.43% | 29.91% |
+| Naive Forecast | 81.22M | 100.56M | 129.05M | 35.41% | 33.56% |
+
+*(Chi tiết phân tích lỗi, giải thích mô hình, giới hạn kiểm định thống kê và kết luận xem tại [reports/model_analysis/final_research_conclusion.md](reports/model_analysis/final_research_conclusion.md).)*
 
 ---
 
-## 5. Cấu trúc thư mục dự án
+## 4. Cấu trúc Thư mục Dự án
 
 ```text
 olist-revenue-forecasting/
-├── data/
-│   └── synthetic/
-│       ├── raw/                        # synthetic_products.csv, synthetic_orders.csv, synthetic_order_items.csv (ignored)
-│       ├── processed/                  # daily_delivered_revenue.csv (ignored)
-│       └── features/                   # supervised_features.csv (sẽ tạo ở Task 05, ignored)
+├── data/synthetic/                     # raw/, processed/, features/ (NovaCommerce V2, ignored)
 ├── notebooks/
-│   └── 01_problem_definition.ipynb     # Task 01: Xác định bài toán & kiểm tra cấu hình
+│   ├── 01_problem_definition.ipynb
+│   ├── 02_data_understanding.ipynb
+│   ├── 03_data_cleaning_validation.ipynb
+│   ├── 04_eda_time_series_diagnostics.ipynb
+│   ├── 05_feature_engineering.ipynb
+│   ├── 06_model_training_evaluation.ipynb
+│   └── 07_error_analysis_model_interpretation.ipynb
 ├── src/
-│   ├── data/
-│   │   └── generate_synthetic_data.py  # Bộ phát sinh & kiểm tra toàn vẹn dữ liệu mô phỏng
-│   ├── features/
-│   │   └── build_features.py           # Tạo lag, shifted rolling, calendar & time_idx
-│   ├── models/
-│   │   └── train_models.py             # Expanding folds, estimator & grid evaluation
-│   ├── evaluation/
-│   │   └── metrics.py                  # MAE, RMSE, sMAPE
-│   └── forecasting/
-│       └── recursive.py                # Dự báo cuốn chiếu 14 ngày không leakage
-├── models/                             # Thư mục lưu mô hình đã huấn luyện (ignored)
-├── reports/
-│   ├── synthetic_data_specification.md
-│   ├── synthetic_migration_plan.md
-│   ├── project_current_state_audit.md
-│   └── phase_1_migration_report.md
-├── tests/
-│   └── test_synthetic_data.py          # Unit tests dữ liệu, folds, features & recursive forecasting
-├── config.json                         # Cấu hình nghiên cứu Synthetic (active)
+│   ├── data/                           # generate_synthetic_data.py, validate_synthetic_data.py
+│   ├── features/                       # build_features.py
+│   ├── models/                         # train_models.py
+│   ├── evaluation/                     # metrics.py, error_analysis.py
+│   └── forecasting/                    # recursive.py
+├── results/
+│   ├── model_evaluation/               # Predictions, metrics, grid search & model configs (V2)
+│   └── model_analysis/                 # 10 bảng phân tích lỗi, importance & thống kê (V2)
+├── reports/                            # Báo cáo nghiên cứu, biểu đồ trực quan & final_independent_audit.md
+├── tests/                              # 5 test modules (37 unit & leakage tests)
+├── config.json                         # Cấu hình NovaCommerce V2 (active)
 ├── requirements.txt
-├── README.md
-└── .gitignore
+└── README.md
 ```
 
 ---
 
-## 6. Hướng dẫn cài đặt và chạy kiểm tra (Windows PowerShell)
+## 5. Hướng dẫn Chạy kiểm tra & Tái lập (Windows PowerShell)
 
-1. Di chuyển vào thư mục dự án và kích hoạt môi trường ảo:
-
-   ```powershell
-   cd olist-revenue-forecasting
-   python -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-   ```
-
-2. Cài đặt thư viện phụ thuộc:
-
-   ```powershell
-   python -m pip install --upgrade pip
-   pip install -r requirements.txt
-   ```
-
-3. Phát sinh dữ liệu mô phỏng (khi cần tái tạo theo `random_seed = 42` trong `config.json`):
-
-   ```powershell
-   .\.venv\Scripts\python.exe -m src.data.generate_synthetic_data
-   ```
-
-4. Chạy bộ kiểm thử đơn vị (Unit Tests):
-
-   ```powershell
-   .\.venv\Scripts\python.exe -m unittest discover -s tests -v
-   ```
-
-5. Khởi chạy Jupyter Notebook:
-
-   ```powershell
-   jupyter notebook
-   ```
-
----
-
-## 7. Quy trình và Trạng thái các Task (01–07)
-
-- **Phase 1 — Chuyển đổi sang Synthetic-only & Phát sinh dữ liệu:** Completed (`random_seed = 42`, `731` ngày)
-- **Task 01 — Problem Definition (`01_problem_definition.ipynb`):** Completed
-- **Task 02 — Data Understanding & Profiling:** Not started
-- **Task 03 — Data Cleaning & Target Verification:** Not started
-- **Task 04 — EDA & Time Series Diagnostics:** Not started
-- **Task 05 — Feature Engineering & Supervised Dataset Construction:** Not started
-- **Task 06 — Model Training & Temporal Validation:** Not started
-- **Task 07 — Final Test Evaluation & 14-day Forecasting:** Not started
+```powershell
+cd olist-revenue-forecasting
+.\.venv\Scripts\python.exe -m src.data.generate_synthetic_data --config config.json
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```

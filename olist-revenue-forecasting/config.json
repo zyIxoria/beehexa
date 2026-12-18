@@ -1,8 +1,9 @@
 {
-  "project_name": "E-Commerce Revenue Forecasting (Synthetic Dataset)",
+  "project_name": "E-Commerce Revenue Forecasting (NovaCommerce V2 Synthetic Dataset)",
   "research_topic": "Nghiên cứu và ứng dụng các mô hình học máy trong dự báo doanh thu thương mại điện tử.",
-  "dataset_name": "Synthetic E-Commerce Transaction Dataset (NovaCommerce Simulation)",
+  "dataset_name": "Synthetic E-Commerce Transaction Dataset (NovaCommerce V2 Simulation)",
   "dataset_type": "Synthetic",
+  "dataset_version": "v2",
   "dataset_source": "Synthetic data generated for research (AI-assisted specification, reproducible Python simulation)",
   "frequency": "D",
   "forecast_horizon": 14,
@@ -28,8 +29,8 @@
     "currency": "VND",
     "retrospective": true
   },
-  "analysis_start_date": "2023-01-01",
-  "analysis_end_date": "2024-12-31",
+  "analysis_start_date": "2021-01-01",
+  "analysis_end_date": "2025-12-31",
   "random_seed": 42,
   "data_paths": {
     "raw_dir": "data/synthetic/raw",
@@ -37,9 +38,32 @@
     "features_dir": "data/synthetic/features",
     "models_dir": "models/synthetic"
   },
+  "temporal_split": {
+    "warmup_days": 28,
+    "first_supervised_origin": "2021-01-28",
+    "last_supervised_origin": "2025-12-17",
+    "n_supervised_rows": 1785,
+    "validation": {
+      "first_origin": "2024-01-03",
+      "n_folds": 26,
+      "horizon": 14,
+      "target_start": "2024-01-04",
+      "target_end": "2025-01-01",
+      "n_target_days": 364
+    },
+    "test": {
+      "first_origin": "2025-01-01",
+      "n_windows": 26,
+      "horizon": 14,
+      "target_start": "2025-01-02",
+      "target_end": "2025-12-31",
+      "n_target_days": 364
+    }
+  },
   "evaluation_metrics": [
     "MAE",
     "RMSE",
+    "MAPE",
     "sMAPE"
   ],
   "candidate_models": [
@@ -50,11 +74,11 @@
     "XGBoost Regressor"
   ],
   "simulation_assumptions": {
-    "business_name": "NovaCommerce (Simulated)",
+    "business_name": "NovaCommerce (Simulated V2)",
     "n_products": 120,
     "n_categories": 6,
-    "target_orders_per_day_start": 150,
-    "target_orders_per_day_end": 235,
+    "target_orders_per_day_start": 120,
+    "annual_price_drift_rate": 0.022,
     "revenue_value_type": "int64",
     "unit_price_rounding_vnd": 1000,
     "discount_rounding_vnd": 1000,

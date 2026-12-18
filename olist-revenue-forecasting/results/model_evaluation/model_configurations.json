@@ -1,0 +1,67 @@
+{
+  "Naive Forecast": {
+    "multi_output_strategy": "Direct baseline formula",
+    "params": {},
+    "val_MAE": 81215494.5054945,
+    "val_RMSE": 104460563.28294477,
+    "val_MAPE": 36.50727127804536,
+    "val_train_time_sec": 0.0,
+    "val_inference_time_sec": 0.05095570001140004
+  },
+  "Seasonal Naive Forecast": {
+    "multi_output_strategy": "Direct baseline formula",
+    "params": {},
+    "val_MAE": 75365697.8021978,
+    "val_RMSE": 97903422.01384984,
+    "val_MAPE": 31.111460164802594,
+    "val_train_time_sec": 0.0,
+    "val_inference_time_sec": 0.050362500005576294
+  },
+  "Ridge Regression": {
+    "multi_output_strategy": "Native multi-output via sklearn Pipeline(StandardScaler, Ridge)",
+    "params": {
+      "alpha": 10.0
+    },
+    "grid_size_tested": 5,
+    "val_MAE": 59477875.66763265,
+    "val_RMSE": 77288944.41227989,
+    "val_MAPE": 23.1805659782438,
+    "val_train_time_sec": 0.10577040000498528,
+    "val_inference_time_sec": 0.0404530000014347
+  },
+  "Random Forest Regressor": {
+    "multi_output_strategy": "Native multi-output RandomForestRegressor",
+    "params": {
+      "n_estimators": 200,
+      "max_depth": 12,
+      "min_samples_split": 6,
+      "min_samples_leaf": 2,
+      "max_features": "sqrt",
+      "random_state": 42
+    },
+    "grid_size_tested": 24,
+    "val_MAE": 57815947.10064873,
+    "val_RMSE": 75826053.30697241,
+    "val_MAPE": 22.50437864261443,
+    "val_train_time_sec": 5.917125199994189,
+    "val_inference_time_sec": 0.9918957999980194
+  },
+  "XGBoost Regressor": {
+    "multi_output_strategy": "Per-horizon Direct via MultiOutputRegressor(XGBRegressor) — avoiding experimental native multi_strategy",
+    "params": {
+      "n_estimators": 100,
+      "max_depth": 2,
+      "learning_rate": 0.08,
+      "subsample": 0.8,
+      "colsample_bytree": 0.8,
+      "reg_lambda": 5.0,
+      "random_state": 42
+    },
+    "grid_size_tested": 16,
+    "val_MAE": 57132413.494505495,
+    "val_RMSE": 75141011.18037336,
+    "val_MAPE": 22.508139721818203,
+    "val_train_time_sec": 23.99625869999727,
+    "val_inference_time_sec": 1.2891316000022925
+  }
+}

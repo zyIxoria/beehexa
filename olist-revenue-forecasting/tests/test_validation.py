@@ -25,7 +25,7 @@ from src.data.validate_synthetic_data import (
 )
 
 
-def _toy_config(start: str = "2023-01-01", end: str = "2023-01-03") -> dict:
+def _toy_config(start: str = "2025-01-01", end: str = "2025-01-03") -> dict:
     return {
         "target_column": "daily_delivered_revenue",
         "date_column": "order_date",
@@ -64,7 +64,7 @@ def _toy_tables() -> dict[str, pd.DataFrame]:
     orders = pd.DataFrame(
         {
             "order_id": ["O1", "O2", "O3", "O4", "O5"],
-            "order_date": ["2023-01-01", "2023-01-01", "2023-01-02", "2023-01-02", "2023-01-03"],
+            "order_date": ["2025-01-01", "2025-01-01", "2025-01-02", "2025-01-02", "2025-01-03"],
             "order_status": ["delivered", "delivered", "shipped", "canceled", "delivered"],
             "payment_status": ["paid", "pending", "paid", "refunded", "paid"],
             "is_promo_period": np.array([0, 0, 0, 0, 1], dtype=np.int64),
@@ -82,12 +82,12 @@ def _toy_tables() -> dict[str, pd.DataFrame]:
         }
     )
     # Valid items:
-    # 2023-01-01 (O1 only): (2*200000 - 25000) + (1*150000 - 15000) = 375000 + 135000 = 510000
-    # 2023-01-02: 0 (O3 shipped+paid, O4 canceled+refunded)
-    # 2023-01-03 (O5 only): 3*150000 - 50000 = 400000
+    # 2025-01-01 (O1 only): (2*200000 - 25000) + (1*150000 - 15000) = 375000 + 135000 = 510000
+    # 2025-01-02: 0 (O3 shipped+paid, O4 canceled+refunded)
+    # 2025-01-03 (O5 only): 3*150000 - 50000 = 400000
     daily = pd.DataFrame(
         {
-            "date": ["2023-01-01", "2023-01-02", "2023-01-03"],
+            "date": ["2025-01-01", "2025-01-02", "2025-01-03"],
             "daily_delivered_revenue": np.array([510_000, 0, 400_000], dtype=np.int64),
             "daily_order_count": np.array([1, 0, 1], dtype=np.int64),
             "daily_item_count": np.array([3, 0, 3], dtype=np.int64),
@@ -111,10 +111,10 @@ class TestTask03Validation(unittest.TestCase):
         rebuilt = rebuild_daily_target(tbls["synthetic_orders.csv"], tbls["synthetic_order_items.csv"], cfg)
 
         self.assertTrue(np.issubdtype(rebuilt["daily_delivered_revenue"].dtype, np.integer))
-        self.assertEqual(rebuilt["date"].tolist(), ["2023-01-01", "2023-01-02", "2023-01-03"])
-        # O2 (delivered + pending) excluded on 2023-01-01 -> 510,000
-        # O3 (shipped + paid) and O4 (canceled + refunded) excluded on 2023-01-02 -> 0
-        # O5 (delivered + paid) included on 2023-01-03 -> 400,000
+        self.assertEqual(rebuilt["date"].tolist(), ["2025-01-01", "2025-01-02", "2025-01-03"])
+        # O2 (delivered + pending) excluded on 2025-01-01 -> 510,000
+        # O3 (shipped + paid) and O4 (canceled + refunded) excluded on 2025-01-02 -> 0
+        # O5 (delivered + paid) included on 2025-01-03 -> 400,000
         self.assertEqual(rebuilt["daily_delivered_revenue"].tolist(), [510_000, 0, 400_000])
         self.assertEqual(rebuilt["daily_order_count"].tolist(), [1, 0, 1])
         self.assertEqual(rebuilt["daily_item_count"].tolist(), [3, 0, 3])
@@ -132,13 +132,13 @@ class TestTask03Validation(unittest.TestCase):
         self.assertIsNone(summary_ok["max_diff_date"])
 
         corrupted_daily = tbls["daily_delivered_revenue.csv"].copy()
-        corrupted_daily.loc[corrupted_daily["date"] == "2023-01-03", "daily_delivered_revenue"] += 15_000
+        corrupted_daily.loc[corrupted_daily["date"] == "2025-01-03", "daily_delivered_revenue"] += 15_000
         summary_bad, _ = reconcile_daily_target(corrupted_daily, rebuilt, cfg)
         self.assertFalse(summary_bad["exact_match"])
         self.assertEqual(summary_bad["diff_days_count"], 1)
         self.assertEqual(summary_bad["sum_abs_diff_vnd"], 15_000)
         self.assertEqual(summary_bad["max_abs_diff_vnd"], 15_000)
-        self.assertEqual(summary_bad["max_diff_date"], "2023-01-03")
+        self.assertEqual(summary_bad["max_diff_date"], "2025-01-03")
 
     def test_temporal_integrity_detects_missing_and_duplicate_dates(self) -> None:
         """Verify temporal check passes on clean calendar and catches missing/duplicate dates."""
@@ -151,11 +151,11 @@ class TestTask03Validation(unittest.TestCase):
         self.assertEqual(summary_ok["missing_dates_count"], 0)
         self.assertEqual(summary_ok["duplicate_dates"], 0)
 
-        missing_df = daily[daily["date"] != "2023-01-02"].copy()
+        missing_df = daily[daily["date"] != "2025-01-02"].copy()
         summary_miss, passed_miss = validate_temporal_integrity(missing_df, cfg)
         self.assertFalse(passed_miss)
         self.assertEqual(summary_miss["missing_dates_count"], 1)
-        self.assertEqual(summary_miss["missing_dates_sample"], ["2023-01-02"])
+        self.assertEqual(summary_miss["missing_dates_sample"], ["2025-01-02"])
 
         dup_df = pd.concat([daily, daily.iloc[[1]]], ignore_index=True)
         summary_dup, passed_dup = validate_temporal_integrity(dup_df, cfg)

@@ -42,7 +42,7 @@ class TestDirectMultiOutputLeakageAndAlignment(unittest.TestCase):
 
     def test_lag_1_and_lag_7_exact_origin_alignment(self) -> None:
         """1-2. revenue_lag_1(t) == y(t) and revenue_lag_7(t) == y(t - 6)."""
-        for origin_str in ("2023-01-28", "2024-06-15", "2024-12-17"):
+        for origin_str in ("2021-01-28", "2023-06-15", "2025-12-17"):
             row = self.sup_df.loc[self.sup_df["forecast_origin"] == origin_str].iloc[0]
             t_dt = pd.Timestamp(origin_str)
             d_t = t_dt.strftime("%Y-%m-%d")
@@ -53,7 +53,7 @@ class TestDirectMultiOutputLeakageAndAlignment(unittest.TestCase):
 
     def test_rolling_mean_7_and_std_14_use_only_history_up_to_t(self) -> None:
         """3-4. Rolling stats at origin t use [t-6..t] and [t-13..t], never t+1."""
-        origin_str = "2024-08-13"
+        origin_str = "2024-01-03"
         row = self.sup_df.loc[self.sup_df["forecast_origin"] == origin_str].iloc[0]
         t_dt = pd.Timestamp(origin_str)
 
@@ -65,7 +65,7 @@ class TestDirectMultiOutputLeakageAndAlignment(unittest.TestCase):
 
     def test_future_target_perturbation_zero_feature_leakage(self) -> None:
         """5 & 7. Altering ALL revenues after origin t must NOT change features at origin <= t."""
-        cutoff_origin = "2024-08-13"
+        cutoff_origin = "2024-01-03"
         perturbed = self.daily_df.copy()
         mask_future = pd.to_datetime(perturbed["date"]) > pd.Timestamp(cutoff_origin)
         perturbed.loc[mask_future, self.config["target_column"]] = 999_999_999_999
@@ -84,7 +84,7 @@ class TestDirectMultiOutputLeakageAndAlignment(unittest.TestCase):
             self.sup_df.loc[before_mask, fcols].reset_index(drop=True),
             sup_pert.loc[before_mask, fcols].reset_index(drop=True),
         )
-        # Confirm target_horizon_01 at 2024-08-13 DID change (verifying test sensitivity)
+        # Confirm target_horizon_01 at cutoff_origin DID change (verifying test sensitivity)
         self.assertEqual(
             sup_pert.loc[sup_pert["forecast_origin"] == cutoff_origin, "target_horizon_01"].iloc[0],
             999_999_999_999,
@@ -102,9 +102,9 @@ class TestDirectMultiOutputLeakageAndAlignment(unittest.TestCase):
 
     def test_all_origins_have_complete_14_targets_and_chronological_order(self) -> None:
         """8 & 9. Every valid origin has 14 future targets, strictly ascending dates, no shuffle."""
-        self.assertEqual(self.meta["first_origin"], "2023-01-28")
-        self.assertEqual(self.meta["last_origin"], "2024-12-17")
-        self.assertEqual(len(self.sup_df), 690)
+        self.assertEqual(self.meta["first_origin"], "2021-01-28")
+        self.assertEqual(self.meta["last_origin"], "2025-12-17")
+        self.assertEqual(len(self.sup_df), 1785)
         self.assertFalse(self.sup_df.isna().any().any())
 
         origins_dt = pd.to_datetime(self.sup_df["forecast_origin"])
@@ -112,7 +112,7 @@ class TestDirectMultiOutputLeakageAndAlignment(unittest.TestCase):
         self.assertEqual(origins_dt.diff().dropna().dt.days.unique().tolist(), [1])
 
         # Spot-check target_horizon_01..14 values on first and last origins
-        for origin_str in ("2023-01-28", "2024-12-17"):
+        for origin_str in ("2021-01-28", "2025-12-17"):
             row = self.sup_df.loc[self.sup_df["forecast_origin"] == origin_str].iloc[0]
             t_dt = pd.Timestamp(origin_str)
             for h in range(1, 15):
@@ -121,7 +121,12 @@ class TestDirectMultiOutputLeakageAndAlignment(unittest.TestCase):
 
     def test_purged_train_mask_prevents_boundary_target_overlap(self) -> None:
         """10. No training target window [t+1..t+14] may cross into any validation or test origin."""
-        val_folds = build_expanding_folds(first_origin="2024-08-13", n_folds=5, horizon=14)
+        val_cfg = self.config["temporal_split"]["validation"]
+        val_folds = build_expanding_folds(
+            first_origin=val_cfg["first_origin"],
+            n_folds=int(val_cfg["n_folds"]),
+            horizon=int(val_cfg["horizon"]),
+        )
         for fold in val_folds:
             eval_origin = pd.Timestamp(fold["origin"])
             train_mask = get_purged_train_mask(self.sup_df["forecast_origin"], eval_origin, horizon=14)
@@ -129,10 +134,10 @@ class TestDirectMultiOutputLeakageAndAlignment(unittest.TestCase):
             max_target_date = eligible_origins.max() + pd.Timedelta(days=14)
             self.assertLessEqual(max_target_date, eval_origin)
 
-        # Specifically check Fold 1: train origins 2023-01-28..2024-07-30 (550 rows), max target == 2024-08-13
-        f1_mask = get_purged_train_mask(self.sup_df["forecast_origin"], "2024-08-13", horizon=14)
-        self.assertEqual(int(f1_mask.sum()), 550)
-        self.assertEqual(self.sup_df.loc[f1_mask, "forecast_origin"].max(), "2024-07-30")
+        # Specifically check Fold 1: train origins 2021-01-28..2023-12-20 (1057 rows), max target == 2024-01-03
+        f1_mask = get_purged_train_mask(self.sup_df["forecast_origin"], val_cfg["first_origin"], horizon=14)
+        self.assertEqual(int(f1_mask.sum()), 1057)
+        self.assertEqual(self.sup_df.loc[f1_mask, "forecast_origin"].max(), "2023-12-20")
 
     def test_future_calendar_features_deterministic_only(self) -> None:
         """12. Future horizon calendar features depend only on dates, unaffected by revenue changes."""

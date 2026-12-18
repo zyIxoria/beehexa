@@ -1,0 +1,132 @@
+{
+  "dataset": "Synthetic NovaCommerce (random_seed=42)",
+  "currency": "VND",
+  "horizon_days": 14,
+  "n_features": 47,
+  "n_samples": 1785,
+  "selection_metric": "MAE",
+  "validation_summary": [
+    {
+      "model_name": "XGBoost Regressor",
+      "n_predictions": 364,
+      "MAE": 57132413.494505495,
+      "RMSE": 75141011.18037336,
+      "MAPE": 22.508139721818203,
+      "mape_excluded_count": 0,
+      "mean_fold_MAE": 57132413.49450549,
+      "std_fold_MAE": 16270558.462279702,
+      "total_train_time_sec": 23.99625869999727,
+      "total_inference_time_sec": 1.2891316000022925
+    },
+    {
+      "model_name": "Random Forest Regressor",
+      "n_predictions": 364,
+      "MAE": 57815947.10064873,
+      "RMSE": 75826053.30697241,
+      "MAPE": 22.50437864261443,
+      "mape_excluded_count": 0,
+      "mean_fold_MAE": 57815947.10064873,
+      "std_fold_MAE": 15114171.54537333,
+      "total_train_time_sec": 5.917125199994189,
+      "total_inference_time_sec": 0.9918957999980194
+    },
+    {
+      "model_name": "Ridge Regression",
+      "n_predictions": 364,
+      "MAE": 59477875.66763265,
+      "RMSE": 77288944.41227989,
+      "MAPE": 23.1805659782438,
+      "mape_excluded_count": 0,
+      "mean_fold_MAE": 59477875.66763265,
+      "std_fold_MAE": 17845544.4309873,
+      "total_train_time_sec": 0.10577040000498528,
+      "total_inference_time_sec": 0.0404530000014347
+    },
+    {
+      "model_name": "Seasonal Naive Forecast",
+      "n_predictions": 364,
+      "MAE": 75365697.8021978,
+      "RMSE": 97903422.01384984,
+      "MAPE": 31.111460164802594,
+      "mape_excluded_count": 0,
+      "mean_fold_MAE": 75365697.8021978,
+      "std_fold_MAE": 24880675.094163947,
+      "total_train_time_sec": 0.0,
+      "total_inference_time_sec": 0.050362500005576294
+    },
+    {
+      "model_name": "Naive Forecast",
+      "n_predictions": 364,
+      "MAE": 81215494.5054945,
+      "RMSE": 104460563.28294477,
+      "MAPE": 36.50727127804536,
+      "mape_excluded_count": 0,
+      "mean_fold_MAE": 81215494.5054945,
+      "std_fold_MAE": 35806864.6524311,
+      "total_train_time_sec": 0.0,
+      "total_inference_time_sec": 0.05095570001140004
+    }
+  ],
+  "test_summary": [
+    {
+      "model_name": "XGBoost Regressor",
+      "n_predictions": 364,
+      "MAE": 68328762.28571428,
+      "RMSE": 93032414.9858149,
+      "MAPE": 22.98568771452055,
+      "mape_excluded_count": 0,
+      "mean_fold_MAE": 68328762.28571428,
+      "std_fold_MAE": 24323870.915468678,
+      "total_train_time_sec": 27.144330699997226,
+      "total_inference_time_sec": 1.3339123000041582
+    },
+    {
+      "model_name": "Ridge Regression",
+      "n_predictions": 364,
+      "MAE": 71651033.19429913,
+      "RMSE": 98108936.30112539,
+      "MAPE": 23.99875536082567,
+      "mape_excluded_count": 0,
+      "mean_fold_MAE": 71651033.19429913,
+      "std_fold_MAE": 26005657.139619857,
+      "total_train_time_sec": 0.12967949998710537,
+      "total_inference_time_sec": 0.03849429999172571
+    },
+    {
+      "model_name": "Random Forest Regressor",
+      "n_predictions": 364,
+      "MAE": 72393620.19393179,
+      "RMSE": 97328283.8432874,
+      "MAPE": 23.943668603122166,
+      "mape_excluded_count": 0,
+      "mean_fold_MAE": 72393620.19393179,
+      "std_fold_MAE": 24706062.433111418,
+      "total_train_time_sec": 6.8011138000001665,
+      "total_inference_time_sec": 1.0479138999980933
+    },
+    {
+      "model_name": "Seasonal Naive Forecast",
+      "n_predictions": 364,
+      "MAE": 96337857.14285715,
+      "RMSE": 130750240.83347222,
+      "MAPE": 34.432973972409506,
+      "mape_excluded_count": 0,
+      "mean_fold_MAE": 96337857.14285713,
+      "std_fold_MAE": 38439030.17708826,
+      "total_train_time_sec": 0.0,
+      "total_inference_time_sec": 0.06198769999900833
+    },
+    {
+      "model_name": "Naive Forecast",
+      "n_predictions": 364,
+      "MAE": 100556131.86813186,
+      "RMSE": 129051367.2711353,
+      "MAPE": 35.40897951945768,
+      "mape_excluded_count": 0,
+      "mean_fold_MAE": 100556131.86813188,
+      "std_fold_MAE": 36227175.500087775,
+      "total_train_time_sec": 0.0,
+      "total_inference_time_sec": 0.0610268999953405
+    }
+  ]
+}

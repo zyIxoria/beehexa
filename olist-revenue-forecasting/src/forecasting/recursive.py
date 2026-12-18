@@ -28,7 +28,7 @@ def build_single_step_features(
     forecast_date:
         Target calendar date to predict.
     analysis_start_date:
-        Start date of the main series (e.g. 2023-01-01) where time_idx == 0.
+        Start date of the main series (e.g. 2021-01-01) where time_idx == 0.
     feature_columns:
         Exact ordered list of feature column names expected by the model.
     """

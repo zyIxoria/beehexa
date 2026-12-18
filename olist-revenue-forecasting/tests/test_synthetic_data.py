@@ -80,13 +80,13 @@ class TestSyntheticDataGeneration(unittest.TestCase):
         self.assertTrue((items["discount_amount"] < line_gross).all())
 
     def test_key_integrity_and_revenue_reconciliation(self) -> None:
-        """Verify PK/FK integrity, 731-day calendar, and exact delivered+paid target match."""
+        """Verify PK/FK integrity, 1826-day calendar, and exact delivered+paid target match."""
         products = self.run_a["products"]
         orders = self.run_a["orders"]
         items = self.run_a["order_items"]
         daily = self.run_a["daily_revenue"]
 
-        self.assertEqual(len(daily), 731)
+        self.assertEqual(len(daily), 1826)
         self.assertEqual(daily["date"].iloc[0], self.config["analysis_start_date"])
         self.assertEqual(daily["date"].iloc[-1], self.config["analysis_end_date"])
 
@@ -127,7 +127,7 @@ class TestSyntheticDataGeneration(unittest.TestCase):
         toy_orders = pd.DataFrame(
             {
                 "order_id": ["O1", "O2", "O3"],
-                "order_date": ["2023-01-01", "2023-01-01", "2023-01-02"],
+                "order_date": ["2025-01-01", "2025-01-01", "2025-01-02"],
                 "order_status": ["delivered", "delivered", "shipped"],
                 "payment_status": ["paid", "pending", "paid"],
                 "is_promo_period": [0, 0, 0],
@@ -147,11 +147,11 @@ class TestSyntheticDataGeneration(unittest.TestCase):
         daily = aggregate_daily_delivered_revenue(
             orders_df=toy_orders,
             order_items_df=toy_items,
-            start_date="2023-01-01",
-            end_date="2023-01-02",
+            start_date="2025-01-01",
+            end_date="2025-01-02",
         )
-        self.assertEqual(daily.loc[daily["date"] == "2023-01-01", "daily_delivered_revenue"].iloc[0], 190_000)
-        self.assertEqual(daily.loc[daily["date"] == "2023-01-02", "daily_delivered_revenue"].iloc[0], 0)
+        self.assertEqual(daily.loc[daily["date"] == "2025-01-01", "daily_delivered_revenue"].iloc[0], 190_000)
+        self.assertEqual(daily.loc[daily["date"] == "2025-01-02", "daily_delivered_revenue"].iloc[0], 0)
 
     def test_disk_export_roundtrip_excludes_transactions_view(self) -> None:
         """Verify CSV export writes core tables and does NOT write synthetic_transactions.csv."""
@@ -178,21 +178,21 @@ class TestDynamicExpandingFolds(unittest.TestCase):
     """Verify dynamic expanding-window fold generation for Synthetic splits."""
 
     def test_synthetic_validation_and_test_folds(self) -> None:
-        val_folds = build_expanding_folds(first_origin="2024-08-13", n_folds=5, horizon=14)
-        self.assertEqual(len(val_folds), 5)
-        self.assertEqual(val_folds[0], {"fold": 1, "origin": "2024-08-13", "val_start": "2024-08-14", "val_end": "2024-08-27"})
-        self.assertEqual(val_folds[-1], {"fold": 5, "origin": "2024-10-08", "val_start": "2024-10-09", "val_end": "2024-10-22"})
+        val_folds = build_expanding_folds(first_origin="2024-01-03", n_folds=26, horizon=14)
+        self.assertEqual(len(val_folds), 26)
+        self.assertEqual(val_folds[0], {"fold": 1, "origin": "2024-01-03", "val_start": "2024-01-04", "val_end": "2024-01-17"})
+        self.assertEqual(val_folds[-1], {"fold": 26, "origin": "2024-12-18", "val_start": "2024-12-19", "val_end": "2025-01-01"})
 
-        test_folds = build_expanding_folds(first_origin="2024-10-22", n_folds=5, horizon=14)
-        self.assertEqual(len(test_folds), 5)
-        self.assertEqual(test_folds[0]["val_start"], "2024-10-23")
-        self.assertEqual(test_folds[-1]["val_end"], "2024-12-31")
+        test_folds = build_expanding_folds(first_origin="2025-01-01", n_folds=26, horizon=14)
+        self.assertEqual(len(test_folds), 26)
+        self.assertEqual(test_folds[0]["val_start"], "2025-01-02")
+        self.assertEqual(test_folds[-1]["val_end"], "2025-12-31")
 
     def test_invalid_fold_arguments(self) -> None:
         with self.assertRaises(ValueError):
-            build_expanding_folds("2024-08-13", n_folds=0, horizon=14)
+            build_expanding_folds("2024-01-03", n_folds=0, horizon=14)
         with self.assertRaises(ValueError):
-            build_expanding_folds("2024-08-13", n_folds=5, horizon=0)
+            build_expanding_folds("2024-01-03", n_folds=26, horizon=0)
 
 
 class TestFeatureEngineeringAndRecursiveForecasting(unittest.TestCase):
@@ -210,11 +210,11 @@ class TestFeatureEngineeringAndRecursiveForecasting(unittest.TestCase):
             output_date_col="order_date",
             target_col="daily_delivered_revenue",
         )
-        # 731 days - 28 warmup days = 703 rows; 1 date + 30 features + 1 target = 32 cols
-        self.assertEqual(len(sup_df), 703)
+        # 1826 days - 28 warmup days = 1798 rows; 1 date + 30 features + 1 target = 32 cols
+        self.assertEqual(len(sup_df), 1798)
         self.assertEqual(sup_df.shape[1], 32)
-        self.assertEqual(sup_df["order_date"].iloc[0], "2023-01-29")
-        self.assertEqual(sup_df["order_date"].iloc[-1], "2024-12-31")
+        self.assertEqual(sup_df["order_date"].iloc[0], "2021-01-29")
+        self.assertEqual(sup_df["order_date"].iloc[-1], "2025-12-31")
         self.assertFalse(sup_df.isna().any().any())
 
         feature_cols = (
@@ -247,26 +247,26 @@ class TestFeatureEngineeringAndRecursiveForecasting(unittest.TestCase):
             + groups["calendar_features"]
             + groups["time_index"]
         )
-        origin = "2024-08-13"
-        target_date = "2024-08-14"
+        origin = "2025-01-01"
+        target_date = "2025-01-02"
         hist_df = self.daily_df[self.daily_df["date"] <= origin].sort_values("date")
 
         single_row = build_single_step_features(
             history_values=hist_df["daily_delivered_revenue"].to_numpy(dtype=float),
             forecast_date=target_date,
-            analysis_start_date="2023-01-01",
+            analysis_start_date="2021-01-01",
             feature_columns=feature_cols,
         )
         expected_row = sup_df.loc[sup_df["order_date"] == target_date, feature_cols].reset_index(drop=True)
         np.testing.assert_allclose(single_row.to_numpy(dtype=float), expected_row.to_numpy(dtype=float), rtol=1e-9, atol=1e-6)
 
-        forecast_dates = pd.date_range("2024-08-14", periods=14, freq="D").strftime("%Y-%m-%d").tolist()
+        forecast_dates = pd.date_range("2025-01-02", periods=14, freq="D").strftime("%Y-%m-%d").tolist()
         preds = recursive_forecast_model(
             model=_DummyOffsetModel(),
             history_dates=hist_df["date"].tolist(),
             history_values=hist_df["daily_delivered_revenue"].to_numpy(dtype=float),
             forecast_dates=forecast_dates,
-            analysis_start_date="2023-01-01",
+            analysis_start_date="2021-01-01",
             feature_columns=feature_cols,
         )
         last_val = float(hist_df["daily_delivered_revenue"].iloc[-1])
